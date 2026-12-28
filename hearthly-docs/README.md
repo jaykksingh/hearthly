@@ -15,6 +15,7 @@ Source of truth: the design mockup (shared separately). The mockup's placeholder
 | [docs/FLOWS.md](docs/FLOWS.md) | Mermaid diagrams: customer auth, partner onboarding, booking, admin sign-in, booking state machine |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System overview, repo responsibilities, environments |
 | [docs/API_CONTRACT_M1.md](docs/API_CONTRACT_M1.md) | API contract for M0 and M1 (auth, onboarding, KYC, admin sign-in, verification) shared by all three repos |
+| [docs/API_CONTRACT_M2_M3.md](docs/API_CONTRACT_M2_M3.md) | API contract for M2 and M3 (home, catalog, pricing, profile, account) and push devices |
 | [docs/API_CONTRACT_M4.md](docs/API_CONTRACT_M4.md) | API contract for M4 (booking, matching and offers, cancellation, quotes, crew, packs, partner offers, dispatch desk) shared by all three repos |
 | [docs/VENDORS.md](docs/VENDORS.md) | Vendor and account onboarding checklist (SMS/DLT, eKYC, payments, app stores, police verification, maps, face match, legal) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Modules per milestone with requirement counts and dependencies |

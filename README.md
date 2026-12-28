@@ -23,6 +23,8 @@ cd hearthly-mobile && npm ci && npm test && npm run typecheck && npm run lint
 
 The API's integration tests need a local Supabase, which runs in Docker. See [hearthly-api/README.md](hearthly-api/README.md).
 
+The CI workflow files in each app's `.github` folder date from when the apps were separate repositories. GitHub does not run them from there, so run the commands above.
+
 ## License
 
 [MIT](LICENSE)

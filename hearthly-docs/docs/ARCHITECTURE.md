@@ -4,6 +4,8 @@ Proposed system overview. The repositories, stack and Supabase usage are given; 
 
 ## 1. System overview
 
+Built today: admin and customer sign-in, staff, audit log and customer onboarding. Bookings, jobs, payments, storage, realtime and the outside providers in the diagram are planned.
+
 ```mermaid
 flowchart TB
   subgraph Clients
@@ -30,8 +32,7 @@ flowchart TB
 
   MOB -->|REST /api/v1| API
   ADM -->|REST /api/v1 from its server| API
-  MOB -->|auth session, realtime subscribe| AUTH
-  MOB --> RT
+  MOB -.->|planned: live offers and tracking| RT
   API --> PG
   API --> STO
   API --> AUTH
@@ -57,7 +58,7 @@ flowchart TB
 |---|---|
 | `hearthly-api` | Node.js + Express 5 + TypeScript. Public API under `/api/v1`. **Owns all database migrations** and RLS policies. Business logic: pricing, booking state machine, matching and offers, escalation, payments and payouts, notifications, KYC intake, audit logging. Webhook endpoints for the payments gateway. |
 | `hearthly-admin` | Next.js 16 App Router web console. Talks only to hearthly-api (never to Supabase): a same-origin `/bff` route calls the API and keeps the session in httpOnly cookies. Email + TOTP MFA sign-in through the API, role-based routes (ops, verification, finance, admin). |
-| `hearthly-mobile` | One React Native CLI codebase with two experiences chosen by `profiles.role` (customer, partner). Shared design system and components. Hindi and English string sets. Uses Supabase Auth for phone OTP, Realtime for tracking and offers, the API for everything else. |
+| `hearthly-mobile` | One React Native CLI codebase with two experiences chosen by `profiles.role` (customer, partner). Shared design system and components. Hindi and English string sets. Phone sign-in goes through the API; the app holds no Supabase key. Realtime for tracking and offers is planned. |
 | `hearthly-docs` | This folder: PRD, data model, design spec, flows, architecture, module JSON for epics. |
 
 ## 3. Data and auth

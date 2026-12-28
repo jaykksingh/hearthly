@@ -1,5 +1,7 @@
 # API contract: M2 (Home & Catalog), M3 (Profile & Account) and push devices
 
+> **Status: designed, not built.** The current API has no catalog, pricing, account or device endpoints.
+
 This contract builds on [API_CONTRACT_M1.md](API_CONTRACT_M1.md); all of its conventions apply: base `/api/v1`, the `{ data }` / `{ error }` envelopes, auth, roles, staff roles, the access matrix and stub providers. The API implements this contract and the clients code against it. If something has to change, update this file in the same PR.
 
 New conventions:

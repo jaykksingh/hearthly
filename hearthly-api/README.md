@@ -2,9 +2,9 @@
 
 Backend for **Hearthly**, a home-services marketplace connecting households with verified workers.
 
-| Repo                                                             | What it is                                  |
-| ---------------------------------------------------------------- | ------------------------------------------- |
-| **hearthly-api** (this folder)                                     | Node.js 22 + Express 5 + TypeScript         |
+| Repo                                  | What it is                                  |
+| ------------------------------------- | ------------------------------------------- |
+| **hearthly-api** (this folder)        | Node.js 22 + Express 5 + TypeScript         |
 | [hearthly-admin](../hearthly-admin)   | Next.js admin console                       |
 | [hearthly-mobile](../hearthly-mobile) | React Native app                            |
 | [hearthly-docs](../hearthly-docs)     | PRD, data model, design spec, API contracts |

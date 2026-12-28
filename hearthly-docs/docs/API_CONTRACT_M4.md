@@ -1,5 +1,7 @@
 # API contract: M4 (Booking & Dispatch)
 
+> **Status: designed, not built.** The current API has no bookings, offers, matching or timers. An early version was written in November 2026 and removed when the API was restarted on a stricter base. Where this document says "built now" or describes implementation notes (section 17), it refers to that early version.
+
 This contract builds on [API_CONTRACT_M1.md](API_CONTRACT_M1.md) and [API_CONTRACT_M2_M3.md](API_CONTRACT_M2_M3.md). All of their conventions apply: base `/api/v1`, the `{ data }` / `{ error }` envelopes and list shape, auth, roles, staff roles, the access matrix, paise money, `{ en, hi }` text, `PROVIDER_MODE=stub`, the `settings` table and the `sendToUser` push lib. The API implements this contract, and the admin and mobile clients code against it in parallel. If something has to change, update this file in the same PR.
 
 Requirement IDs refer to [PRD.md](PRD.md). Status words: **M4** means built now; **reserved** means named and wired in the schema but not built (M5 and later).
