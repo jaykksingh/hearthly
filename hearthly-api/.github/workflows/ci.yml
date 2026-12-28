@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Lint, typecheck, unit tests, build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  integration:
+    name: Integration tests (local Supabase)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      # The suite signs in and checks codes about 30 times within a few minutes, all from this
+      # runner's IP, and Supabase allows 30 per 5 minutes per IP. Raise that for this CI run
+      # only; supabase/config.toml keeps Supabase's defaults.
+      - name: Allow the integration suite's sign-ins
+        run: |
+          sed -i 's/^sign_in_sign_ups = 30$/sign_in_sign_ups = 300/; s/^token_verifications = 30$/token_verifications = 300/' supabase/config.toml
+          test "$(grep -cE '^(sign_in_sign_ups|token_verifications) = 300$' supabase/config.toml)" = 2
+      # Applies supabase/migrations and supabase/seed.sql. Services the tests do not use are skipped.
+      - name: Start local Supabase
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,postgres-meta,supavisor
+      - name: Export local Supabase keys
+        run: |
+          eval "$(supabase status -o env)"
+          {
+            echo "SUPABASE_URL=$API_URL"
+            # Only used to prove what the public key cannot do; the API does not use it.
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+      - name: Integration tests
+        run: npm test
+        env:
+          INTEGRATION: '1'
+      - name: Stop local Supabase
+        if: always()
+        run: supabase stop --no-backup

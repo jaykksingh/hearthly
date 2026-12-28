@@ -1,0 +1,3460 @@
+[
+  {
+    "id": "PLT-FND",
+    "name": "Foundation, environments & CI",
+    "surface": "Platform",
+    "milestone": "M0",
+    "repos": [
+      "api",
+      "admin",
+      "mobile"
+    ],
+    "depends_on": [],
+    "requirements": [
+      {
+        "id": "PLT-FND-01",
+        "title": "Repo scaffolds and tooling",
+        "repos": [
+          "api",
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "hearthly-api (Node.js, Express 5, TypeScript, /api/v1), hearthly-admin (Next.js 16 App Router) and hearthly-mobile (React Native CLI) build and lint cleanly from main.",
+          "Each repo has a README with run instructions."
+        ]
+      },
+      {
+        "id": "PLT-FND-02",
+        "title": "Supabase project and migration pipeline",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Migrations live only in hearthly-api and apply to local, staging and production in order.",
+          "An empty database can be rebuilt from migrations alone."
+        ]
+      },
+      {
+        "id": "PLT-FND-03",
+        "title": "Environments and secrets",
+        "repos": [
+          "api",
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "Local, staging and production environments are documented; no secret is committed.",
+          "Each client reads its API base URL and Supabase keys from environment config."
+        ]
+      },
+      {
+        "id": "PLT-FND-04",
+        "title": "CI pipeline",
+        "repos": [
+          "api",
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "Every pull request runs lint, type-check and tests in each repo.",
+          "Main is protected and requires a green run."
+        ]
+      },
+      {
+        "id": "PLT-FND-05",
+        "title": "API skeleton: health, versioning, error format, request validation",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "GET /api/v1/health returns 200.",
+          "All errors use one JSON error shape with a stable code field.",
+          "Request bodies are validated and rejected with 400 on failure."
+        ]
+      },
+      {
+        "id": "PLT-FND-06",
+        "title": "GitHub Project and issue conventions",
+        "repos": [
+          "api",
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "Issues carry the module ID and requirement ID in the title and the milestone label M0-M10.",
+          "Issues are on the \"Hearthly Roadmap\" project."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PLT-DSN",
+    "name": "Design system & shared components",
+    "surface": "Platform",
+    "milestone": "M0",
+    "repos": [
+      "admin",
+      "mobile"
+    ],
+    "depends_on": [
+      "PLT-FND"
+    ],
+    "requirements": [
+      {
+        "id": "PLT-DSN-01",
+        "title": "Design tokens in code (mobile theme.ts and admin CSS variables)",
+        "repos": [
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "Colors, type scale, spacing, radius and size tokens match docs/DESIGN_SPEC.md exactly.",
+          "No screen uses a raw value that is not a token."
+        ]
+      },
+      {
+        "id": "PLT-DSN-02",
+        "title": "Fonts: Baloo 2 and Hind",
+        "repos": [
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "Mobile bundles the TTF files; admin loads them from Google Fonts.",
+          "Devanagari and Latin glyphs render in both fonts."
+        ]
+      },
+      {
+        "id": "PLT-DSN-03",
+        "title": "Mobile shared components",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "PrimaryButton (customer and partner), SecondaryButton, DestructiveButton, IconButton, ListenButton, ChoiceChip, FilterChip, SegmentedControl, RadioCard, Stepper, TextField, PhoneField, OtpField, Card, WorkerCard, StatusPill, Banner, StepProgress, BottomTabBar, BottomSheet, StickyFooter and TopBar exist per ComponentsMobile.",
+          "Each has loading, disabled and error states where the spec lists them."
+        ]
+      },
+      {
+        "id": "PLT-DSN-04",
+        "title": "Admin shared components",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Sidebar, NavItem, PageHeader, KpiTile, Panel, DataTable, Pills, FilterBar and Tabs exist per ComponentsAdmin.",
+          "Layout works from 1440 px down to 1024 px and stacks the sidebar below about 800 px."
+        ]
+      },
+      {
+        "id": "PLT-DSN-05",
+        "title": "Icon set",
+        "repos": [
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "Lucide icons (lucide-react-native and lucide-react) are used with the mapping in the spec.",
+          "Sizes follow the spec (14-16 pills, 18-20 rows, 22 top bar, 24 partner tabs)."
+        ]
+      },
+      {
+        "id": "PLT-DSN-06",
+        "title": "State patterns: loading, error, empty",
+        "repos": [
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "Every screen has a skeleton (indigoSoft), an error Banner with retry, and an empty state (icon, one line, one action)."
+        ]
+      },
+      {
+        "id": "PLT-DSN-07",
+        "title": "Formatting helpers",
+        "repos": [
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "Money uses Intl.NumberFormat en-IN with no decimals unless paise exist.",
+          "Dates use month-name style (Mon, Nov 2); times are IST.",
+          "Phone numbers format as +91 5+5; Aadhaar only ever shows as XXXX XXXX 4821."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PLT-I18N",
+    "name": "Localisation (English and Hindi)",
+    "surface": "Platform",
+    "milestone": "M1",
+    "repos": [
+      "api",
+      "mobile"
+    ],
+    "depends_on": [
+      "PLT-DSN"
+    ],
+    "requirements": [
+      {
+        "id": "PLT-I18N-01",
+        "title": "String catalogue and language switch in mobile",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "All user-facing strings come from a catalogue with en and hi sets.",
+          "Switching language applies without restart and persists."
+        ]
+      },
+      {
+        "id": "PLT-I18N-02",
+        "title": "Language preference stored on the profile",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "profiles.language accepts en or hi and is returned by the profile API.",
+          "The app uses it on next sign-in."
+        ]
+      },
+      {
+        "id": "PLT-I18N-03",
+        "title": "Hindi layout rules",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Devanagari text uses line height of at least 1.3 and is never uppercased or letter-spaced.",
+          "Layouts hold at 130% system font size without clipping."
+        ]
+      },
+      {
+        "id": "PLT-I18N-04",
+        "title": "Recorded Hindi audio for ListenButton",
+        "repos": [
+          "api",
+          "mobile"
+        ],
+        "acceptance": [
+          "Each partner screen with instructions plays a recorded Hindi clip from the ListenButton.",
+          "Audio assets are served from Storage or the CDN."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PLT-OFF",
+    "name": "Offline & resilience states",
+    "surface": "Platform",
+    "milestone": "M2",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "PLT-DSN"
+    ],
+    "requirements": [
+      {
+        "id": "PLT-OFF-01",
+        "title": "Connectivity detection and offline screen",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "When connectivity is lost, screens show the shared Offline state with a retry action (C33).",
+          "Returning online refreshes the current screen."
+        ]
+      },
+      {
+        "id": "PLT-OFF-02",
+        "title": "Cached read-only data",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Home, bookings list and earnings show last known data with a \"last updated\" cue when offline.",
+          "Write actions are disabled with an explanation while offline."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PLT-REL",
+    "name": "Release: hardening, store builds, go-live",
+    "surface": "Platform",
+    "milestone": "M10",
+    "repos": [
+      "api",
+      "admin",
+      "mobile"
+    ],
+    "depends_on": [
+      "PLT-FND"
+    ],
+    "requirements": [
+      {
+        "id": "PLT-REL-01",
+        "title": "Observability",
+        "repos": [
+          "api",
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "Errors and API latency are captured in each repo with alerts to the team.",
+          "Booking, payment and payout events are traceable end to end by booking ID."
+        ]
+      },
+      {
+        "id": "PLT-REL-02",
+        "title": "Security and privacy review",
+        "repos": [
+          "api",
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "RLS policies are reviewed for every table; DPDP checklist in PRD section 14.3 is signed off.",
+          "Penetration test findings of high severity are closed."
+        ]
+      },
+      {
+        "id": "PLT-REL-03",
+        "title": "Accessibility and device QA",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Screens pass the 44 x 44 target rule, 130% text scale and screen-reader labels on Android and iOS.",
+          "A screenshot from Android and iOS sits beside each artboard in review."
+        ]
+      },
+      {
+        "id": "PLT-REL-04",
+        "title": "Store submissions",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Android and iOS builds are submitted with privacy disclosures matching PRD section 14.3."
+        ]
+      },
+      {
+        "id": "PLT-REL-05",
+        "title": "Production data setup",
+        "repos": [
+          "api",
+          "admin"
+        ],
+        "acceptance": [
+          "Service area, rate cards, settings, staff accounts and DLT SMS templates are loaded in production."
+        ]
+      },
+      {
+        "id": "PLT-REL-06",
+        "title": "Pilot launch runbook",
+        "repos": [
+          "api",
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "Support, dispatch and verification runbooks exist; on-call owner is named."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "API-AUTH",
+    "name": "Auth, profiles & KYC services",
+    "surface": "Backend/API",
+    "milestone": "M1",
+    "repos": [
+      "api"
+    ],
+    "depends_on": [
+      "PLT-FND"
+    ],
+    "requirements": [
+      {
+        "id": "API-AUTH-01",
+        "title": "Phone OTP request and verify",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "POST /api/v1/auth/otp sends a 6-digit OTP through Supabase Auth.",
+          "Verify returns a session; returning users get an existing profile, new numbers get a new profiles row with the chosen role."
+        ]
+      },
+      {
+        "id": "API-AUTH-02",
+        "title": "OTP abuse limits",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Resend is blocked for 30 seconds.",
+          "Five wrong codes lock the number for 15 minutes with a clear error code."
+        ]
+      },
+      {
+        "id": "API-AUTH-03",
+        "title": "Role model and guards",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "profiles.role is customer, partner or admin; middleware rejects calls from the wrong role with 403.",
+          "Roles cannot be changed by the client."
+        ]
+      },
+      {
+        "id": "API-AUTH-04",
+        "title": "Customer profile and first address endpoints",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Name (required), email (optional) and first address can be saved in one onboarding call.",
+          "Empty name returns a validation error."
+        ]
+      },
+      {
+        "id": "API-AUTH-05",
+        "title": "Partner onboarding endpoints",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Trade, experience, work area, optional referral code, UPI ID and consent flags are stored on partner_profiles.",
+          "Status values: draft, under_review, approved, not_approved."
+        ]
+      },
+      {
+        "id": "API-AUTH-06",
+        "title": "KYC intake: DigiLocker, selfie, police consent",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Aadhaar result is stored as last 4 digits plus a verification reference; full Aadhaar number is never stored.",
+          "Selfie is stored in a private bucket and compared to the ID photo; mismatch sets a reviewable flag.",
+          "Police consent timestamp is recorded."
+        ]
+      },
+      {
+        "id": "API-AUTH-07",
+        "title": "UPI ID validation with name match",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Submitted UPI ID is validated through the payments provider and its account name is compared with the KYC name.",
+          "Mismatch returns name_mismatch without clearing the entered value."
+        ]
+      },
+      {
+        "id": "API-AUTH-08",
+        "title": "Admin sign-in with TOTP MFA enforcement",
+        "repos": [
+          "api",
+          "admin"
+        ],
+        "acceptance": [
+          "Admin accounts require email, password and a 6-digit authenticator code.",
+          "Five wrong passwords lock the account for 15 minutes.",
+          "Every sign-in is written to audit_logs."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "API-CAT",
+    "name": "Catalog, rate cards & pricing service",
+    "surface": "Backend/API",
+    "milestone": "M2",
+    "repos": [
+      "api"
+    ],
+    "depends_on": [
+      "PLT-FND"
+    ],
+    "requirements": [
+      {
+        "id": "API-CAT-01",
+        "title": "Categories and services read API",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "GET /api/v1/catalog returns active categories (House help, Cook, Electrician, Plumber, Carpenter, Painter, Mason and helper, Party helper) and their services.",
+          "Inactive items are hidden from customers."
+        ]
+      },
+      {
+        "id": "API-CAT-02",
+        "title": "Rate card model with effective dates",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "A rate card row holds unit, customer price, worker payout, commission, and effective-from date.",
+          "Only the version effective now is used for new bookings."
+        ]
+      },
+      {
+        "id": "API-CAT-03",
+        "title": "Pricing calculator",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Given selected items, quantities, duration or crew, returns line items, subtotal, convenience fee ([FEE], configurable) and totals.",
+          "Material is returned as \"at cost, approved by customer\", never as a number."
+        ]
+      },
+      {
+        "id": "API-CAT-04",
+        "title": "Festival surge rules",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "A surge applies a percentage to the customer price and the same percentage to worker payout within its date window.",
+          "Prices shown before booking include the surge."
+        ]
+      },
+      {
+        "id": "API-CAT-05",
+        "title": "Packs read API",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Packs (for example Diwali packs) list included services, price and slot availability."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "API-ACC",
+    "name": "Account, address & societies API",
+    "surface": "Backend/API",
+    "milestone": "M3",
+    "repos": [
+      "api"
+    ],
+    "depends_on": [
+      "API-AUTH"
+    ],
+    "requirements": [
+      {
+        "id": "API-ACC-01",
+        "title": "Saved addresses CRUD",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Customers can create, edit, delete and set a default address; at least one address must remain.",
+          "Address stores society, tower, flat or independent-house flag, gate approval note and coordinates."
+        ]
+      },
+      {
+        "id": "API-ACC-02",
+        "title": "Societies lookup",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "GET /api/v1/societies searches society names; a society record carries RWA contact and gate rules."
+        ]
+      },
+      {
+        "id": "API-ACC-03",
+        "title": "Profile read and update",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Name, email, language and WhatsApp opt-in can be changed."
+        ]
+      },
+      {
+        "id": "API-ACC-04",
+        "title": "Account deletion and data export request",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "A deletion request is recorded and processed per the DPDP section; open bookings block deletion with a clear message."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "API-BKG",
+    "name": "Booking & dispatch engine",
+    "surface": "Backend/API",
+    "milestone": "M4",
+    "repos": [
+      "api"
+    ],
+    "depends_on": [
+      "API-CAT",
+      "API-ACC"
+    ],
+    "requirements": [
+      {
+        "id": "API-BKG-01",
+        "title": "Booking creation endpoint",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "POST /api/v1/bookings accepts fixed-task, by-time, crew, quote and pack bookings.",
+          "The response includes price breakdown and initial status requested."
+        ]
+      },
+      {
+        "id": "API-BKG-02",
+        "title": "Booking state machine and status events",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Only transitions in docs/FLOWS.md are allowed; each change writes a booking_status_events row with actor and time."
+        ]
+      },
+      {
+        "id": "API-BKG-03",
+        "title": "Matching and offer rounds",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Offers go to verified, available partners of the right trade and tier near the address (radius from settings, sample 5 km).",
+          "Each round offers to N workers at once (setting) with a timeout (setting)."
+        ]
+      },
+      {
+        "id": "API-BKG-04",
+        "title": "Accept and decline offers with race safety",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "First valid accept wins; others see \"taken by someone else\".",
+          "Expired offers cannot be accepted."
+        ]
+      },
+      {
+        "id": "API-BKG-05",
+        "title": "Escalation to dispatch desk",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Bookings unfilled after the configured minutes appear in the dispatch queue."
+        ]
+      },
+      {
+        "id": "API-BKG-06",
+        "title": "Manual assign and offer by ops",
+        "repos": [
+          "api",
+          "admin"
+        ],
+        "acceptance": [
+          "Ops can assign or offer to a ranked candidate; assignment confirms without waiting."
+        ]
+      },
+      {
+        "id": "API-BKG-07",
+        "title": "Cancellation rules",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Cancelling before assignment is free; after assignment a fee applies ([FEE], customer-paid, worker-paid)."
+        ]
+      },
+      {
+        "id": "API-BKG-08",
+        "title": "Quote request lifecycle",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Painter quote request creates a site visit, then a quote the customer can accept or decline."
+        ]
+      },
+      {
+        "id": "API-BKG-09",
+        "title": "Gate code issuance",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "A 4-digit gate code is generated per assignment and shared with the worker and gate via WhatsApp."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "API-JOB",
+    "name": "Job execution, tracking & safety services",
+    "surface": "Backend/API",
+    "milestone": "M5",
+    "repos": [
+      "api"
+    ],
+    "depends_on": [
+      "API-BKG"
+    ],
+    "requirements": [
+      {
+        "id": "API-JOB-01",
+        "title": "Realtime location and ETA",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Partner location is written during on-the-way and read by the customer through Supabase Realtime channel scoped to the booking.",
+          "Location sharing stops when the job starts."
+        ]
+      },
+      {
+        "id": "API-JOB-02",
+        "title": "Arrival with geofence check",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Start-code entry is accepted only inside the address geofence.",
+          "Outside the fence returns outside_geofence."
+        ]
+      },
+      {
+        "id": "API-JOB-03",
+        "title": "Start code verification",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "4-digit start code is checked against the booking; wrong codes are rejected and counted."
+        ]
+      },
+      {
+        "id": "API-JOB-04",
+        "title": "Material bill submit and approve",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Partner submits bill photo and line items; customer approves or asks a question.",
+          "Approval is recorded with time and amount; no markup is added."
+        ]
+      },
+      {
+        "id": "API-JOB-05",
+        "title": "Job completion",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Partner marks done; booking moves to awaiting_payment with the final bill."
+        ]
+      },
+      {
+        "id": "API-JOB-06",
+        "title": "Call-off and substitute trigger",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "When a partner calls off, the substitute flow is started and the customer is notified."
+        ]
+      },
+      {
+        "id": "API-JOB-07",
+        "title": "SOS alert intake",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "SOS creates an alert with location, notifies ops and stores an audit record."
+        ]
+      },
+      {
+        "id": "API-JOB-08",
+        "title": "Masked calling",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Customer and worker calls go through a masked number; real numbers are not exposed."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "API-PAY",
+    "name": "Payments, refunds & payouts services",
+    "surface": "Backend/API",
+    "milestone": "M6",
+    "repos": [
+      "api"
+    ],
+    "depends_on": [
+      "API-JOB"
+    ],
+    "requirements": [
+      {
+        "id": "API-PAY-01",
+        "title": "Payment intent and UPI collection",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Creates a payment for the final bill plus tip through the payments gateway.",
+          "Success and failure webhooks update payment status idempotently."
+        ]
+      },
+      {
+        "id": "API-PAY-02",
+        "title": "Tip handling",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Tip is recorded separately and paid out 100% to the worker."
+        ]
+      },
+      {
+        "id": "API-PAY-03",
+        "title": "UPI AutoPay mandate",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "A mandate with a monthly cap can be created, debited and cancelled for regular help."
+        ]
+      },
+      {
+        "id": "API-PAY-04",
+        "title": "Worker payout to UPI",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Each completed and paid job creates a payout to the worker UPI the same day; failures are retried and surfaced."
+        ]
+      },
+      {
+        "id": "API-PAY-05",
+        "title": "Refunds",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "A refund can be created, approved by finance and linked to the payment."
+        ]
+      },
+      {
+        "id": "API-PAY-06",
+        "title": "Receipts",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Each paid booking has a receipt with line items, material at cost and tip."
+        ]
+      },
+      {
+        "id": "API-PAY-07",
+        "title": "Ledger and reconciliation export",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Payments, refunds and payouts are exportable per day for reconciliation."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "API-NTF",
+    "name": "Notifications, ratings & support services",
+    "surface": "Backend/API",
+    "milestone": "M7",
+    "repos": [
+      "api"
+    ],
+    "depends_on": [
+      "API-BKG"
+    ],
+    "requirements": [
+      {
+        "id": "API-NTF-01",
+        "title": "Device token registry and push send",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Devices register FCM or APNs tokens; push is sent per event with deep link payloads."
+        ]
+      },
+      {
+        "id": "API-NTF-02",
+        "title": "Notification inbox",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Each event writes a notifications row readable by its owner only."
+        ]
+      },
+      {
+        "id": "API-NTF-03",
+        "title": "SMS and WhatsApp with DLT templates",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Transactional SMS use approved DLT templates; broadcast is blocked when no template exists."
+        ]
+      },
+      {
+        "id": "API-NTF-04",
+        "title": "Ratings both ways",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Customer rates worker and worker rates customer once per booking; ratings of 1-2 stars require a reason."
+        ]
+      },
+      {
+        "id": "API-NTF-05",
+        "title": "Problem reports and disputes",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "A report creates a dispute linked to the booking with category, text and photos.",
+          "Disputes have an SLA timestamp."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "API-REG",
+    "name": "Regular help & partner growth services",
+    "surface": "Backend/API",
+    "milestone": "M8",
+    "repos": [
+      "api"
+    ],
+    "depends_on": [
+      "API-PAY"
+    ],
+    "requirements": [
+      {
+        "id": "API-REG-01",
+        "title": "Regular help plan model",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "A plan stores worker, schedule (daily, weekdays, picked days), time slot, start date and AutoPay mandate.",
+          "Daily visit bookings are generated ahead of time from the plan."
+        ]
+      },
+      {
+        "id": "API-REG-02",
+        "title": "Skip, pause and end",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Skip a day, pause for a date range and end service all update future visits and billing."
+        ]
+      },
+      {
+        "id": "API-REG-03",
+        "title": "Substitute logic",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "If the regular worker cannot come, a verified substitute is offered first, preferring a known substitute; the radius widens if none accepts in the configured time.",
+          "Customer pays the regular rate only."
+        ]
+      },
+      {
+        "id": "API-REG-04",
+        "title": "Monthly billing against AutoPay",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Visits are totalled and debited within the mandate cap; failures notify customer and ops."
+        ]
+      },
+      {
+        "id": "API-REG-05",
+        "title": "Partner availability and training records",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Partners save weekly availability; skill tests and training completions are stored."
+        ]
+      },
+      {
+        "id": "API-REG-06",
+        "title": "Referrals",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "A referral code links a new partner to the referring partner."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-AUTH",
+    "name": "Customer sign-up & login",
+    "surface": "Customer app",
+    "milestone": "M1",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-AUTH",
+      "PLT-I18N"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-AUTH-01",
+        "title": "Welcome with language choice",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows English or हिंदी selection; choice persists.",
+          "Signed-in users skip straight to Home."
+        ]
+      },
+      {
+        "id": "CUS-AUTH-02",
+        "title": "Mobile number entry",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Fixed +91 prefix, numeric keypad, 5+5 formatting, WhatsApp opt-in.",
+          "Invalid number shows an inline error; Sending state is visible."
+        ]
+      },
+      {
+        "id": "CUS-AUTH-03",
+        "title": "OTP verification",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "6 boxes auto-fill from SMS on Android and iOS.",
+          "Wrong code shows an error; resend is available after 30 s; five wrong tries lock for 15 min."
+        ]
+      },
+      {
+        "id": "CUS-AUTH-04",
+        "title": "Name (new users only)",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Name is required, email optional; empty name shows an error.",
+          "Helper text states workers see first name only."
+        ]
+      },
+      {
+        "id": "CUS-AUTH-05",
+        "title": "Home address (new users only)",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Collects society, tower, flat and how the gate approves visitors; supports flat or independent house.",
+          "Location permission denied falls back to manual entry."
+        ]
+      },
+      {
+        "id": "CUS-AUTH-06",
+        "title": "Returning customers see only phone and OTP",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "An existing number skips name and address and lands on Home."
+        ]
+      },
+      {
+        "id": "CUS-AUTH-07",
+        "title": "Session persistence and log out",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Session survives app restarts; log out clears it after a confirm dialog."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-HOME",
+    "name": "Customer home & catalog",
+    "surface": "Customer app",
+    "milestone": "M2",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-CAT",
+      "CUS-AUTH"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-HOME-01",
+        "title": "Home layout with address header and account button",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows current address and account entry; tapping address opens switcher."
+        ]
+      },
+      {
+        "id": "CUS-HOME-02",
+        "title": "Search with voice entry",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Search field filters services and workers by text; mic button starts a voice note describing the job."
+        ]
+      },
+      {
+        "id": "CUS-HOME-03",
+        "title": "Category grid",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Eight categories (House help, Cook, Electrician, Plumber, Carpenter, Painter, Mason, Party helper) route to their booking screens."
+        ]
+      },
+      {
+        "id": "CUS-HOME-04",
+        "title": "Your regular help card",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows regular worker, schedule and today status with Manage link; hidden when the customer has none."
+        ]
+      },
+      {
+        "id": "CUS-HOME-05",
+        "title": "Festival card",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Seasonal card (Diwali packs) with See packs action; hidden off-season."
+        ]
+      },
+      {
+        "id": "CUS-HOME-06",
+        "title": "Electrician rate card screen",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Segments Fixed task, By time and Quote; steppers for fixed items; footer shows item count and total.",
+          "Not listed? Describe it opens voice note or text."
+        ]
+      },
+      {
+        "id": "CUS-HOME-07",
+        "title": "Bottom tab bar",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Tabs Home, Bookings, Help, Account; active tab uses marigoldText."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-ACC",
+    "name": "Customer account & saved addresses",
+    "surface": "Customer app",
+    "milestone": "M3",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-ACC",
+      "CUS-AUTH"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-ACC-01",
+        "title": "Account screen",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows name, phone, language switch, saved addresses, notifications, help and log out."
+        ]
+      },
+      {
+        "id": "CUS-ACC-02",
+        "title": "Saved addresses list and edit",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Add, edit, delete and choose default; with one address, delete is disabled."
+        ]
+      },
+      {
+        "id": "CUS-ACC-03",
+        "title": "Language toggle",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "English and हिंदी switch is available and persists."
+        ]
+      },
+      {
+        "id": "CUS-ACC-04",
+        "title": "Log out confirm",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Log out asks for confirmation before ending the session."
+        ]
+      },
+      {
+        "id": "CUS-ACC-05",
+        "title": "Delete account request",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Customer can request deletion; confirmation explains what is kept for legal reasons."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-BOOK",
+    "name": "Fixed-task and by-time booking, matching",
+    "surface": "Customer app",
+    "milestone": "M4",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-BKG",
+      "CUS-HOME"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-BOOK-01",
+        "title": "Job summary",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Lists items with steppers and totals; supports photos, voice note, text notes and who buys material.",
+          "Material choices: I provide, or worker buys at cost with bill approval."
+        ]
+      },
+      {
+        "id": "CUS-BOOK-02",
+        "title": "Pick a time",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Date and slot picker with As soon as possible; fully booked days are disabled."
+        ]
+      },
+      {
+        "id": "CUS-BOOK-03",
+        "title": "Review and confirm",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows address, slot, items, price (items, visit charge, material at cost, convenience fee [FEE]) and the pay-after-job note.",
+          "Confirm shows a Submitting state and creates the booking."
+        ]
+      },
+      {
+        "id": "CUS-BOOK-04",
+        "title": "Finding a worker",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Animated searching state until a worker accepts, then moves to tracking."
+        ]
+      },
+      {
+        "id": "CUS-BOOK-05",
+        "title": "No worker found",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "After escalation fails, shows apology with retry, change time or contact support."
+        ]
+      },
+      {
+        "id": "CUS-BOOK-06",
+        "title": "Book a cook by time",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Choose 1 to 4 hours, frequency (Once, Daily, Weekdays, Pick days), slot, start date and preferences (vegetarian kitchen, female cook, cuisine, no onion no garlic).",
+          "Price shows per-hour rate x hours and monthly estimate; daily sets up UPI AutoPay."
+        ]
+      },
+      {
+        "id": "CUS-BOOK-07",
+        "title": "Gate approval info",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Review screen states the customer approves the worker at the gate and a 4-digit gate code is shared."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-BKGS",
+    "name": "Bookings list, detail & cancel",
+    "surface": "Customer app",
+    "milestone": "M4",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-BKG"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-BKGS-01",
+        "title": "Bookings tab with Upcoming, Regular help and Past",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Tabs list bookings by status; empty state per tab."
+        ]
+      },
+      {
+        "id": "CUS-BKGS-02",
+        "title": "Past booking detail",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows items, bill, material, tip, worker and the rework guarantee status (expired state)."
+        ]
+      },
+      {
+        "id": "CUS-BKGS-03",
+        "title": "Cancel booking sheet",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Free cancel shown before assignment; after assignment shows the fee ([FEE]) and a safe Keep booking primary."
+        ]
+      },
+      {
+        "id": "CUS-BKGS-04",
+        "title": "Reschedule",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Assumption: customer can change time before assignment using Pick a time."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-QUOTE",
+    "name": "Painter quote request",
+    "surface": "Customer app",
+    "milestone": "M4",
+    "repos": [
+      "api",
+      "mobile"
+    ],
+    "depends_on": [
+      "API-BKG",
+      "CUS-HOME"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-QUOTE-01",
+        "title": "Quote request form",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Captures scope (one wall, one room, full flat 2 BHK), approximate sq ft, putty needed, who buys paint, photos and preferred site-visit days."
+        ]
+      },
+      {
+        "id": "CUS-QUOTE-02",
+        "title": "Site visit fee",
+        "repos": [
+          "api",
+          "mobile"
+        ],
+        "acceptance": [
+          "A site visit fee (sample ₹99) is shown and credited to the job if the painter is booked.",
+          "Customer pays the quote only after accepting it."
+        ]
+      },
+      {
+        "id": "CUS-QUOTE-03",
+        "title": "Quote received card",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows quoted price with Accept and Decline."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-CREW",
+    "name": "Mason and helpers for a day",
+    "surface": "Customer app",
+    "milestone": "M4",
+    "repos": [
+      "api",
+      "mobile"
+    ],
+    "depends_on": [
+      "API-BKG",
+      "CUS-HOME"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-CREW-01",
+        "title": "Crew composition",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Stepper for mason and helpers; at least 1 mason; shows per-day rates."
+        ]
+      },
+      {
+        "id": "CUS-CREW-02",
+        "title": "Date, duration, photos and voice note",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Date picker, full-day duration, photos and voice note."
+        ]
+      },
+      {
+        "id": "CUS-CREW-03",
+        "title": "Material options",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "I provide material, or mistri buys and customer pays at cost with bill photo and no markup."
+        ]
+      },
+      {
+        "id": "CUS-CREW-04",
+        "title": "Request crew and total",
+        "repos": [
+          "api",
+          "mobile"
+        ],
+        "acceptance": [
+          "Total shows mason plus helpers per day with material at cost; Request crew submits."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-FEST",
+    "name": "Festival packs",
+    "surface": "Customer app",
+    "milestone": "M4",
+    "repos": [
+      "api",
+      "mobile"
+    ],
+    "depends_on": [
+      "API-CAT",
+      "CUS-BOOK"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-FEST-01",
+        "title": "Pack list and detail",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Lists packs with contents and price; sold-out slots are disabled."
+        ]
+      },
+      {
+        "id": "CUS-FEST-02",
+        "title": "Pack booking",
+        "repos": [
+          "api",
+          "mobile"
+        ],
+        "acceptance": [
+          "A pack flows through the standard schedule, review and confirm steps."
+        ]
+      },
+      {
+        "id": "CUS-FEST-03",
+        "title": "Festival surge price display",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Any active surge is included in the displayed price before booking."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-TRACK",
+    "name": "Worker tracking, job in progress & material bill",
+    "surface": "Customer app",
+    "milestone": "M5",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-JOB",
+      "CUS-BOOK"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-TRACK-01",
+        "title": "Worker on the way",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows worker card, ETA, live map position, call button (masked), gate code and states assigned, arriving, arrived."
+        ]
+      },
+      {
+        "id": "CUS-TRACK-02",
+        "title": "Job in progress",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows started time, running timer and any pending material bill; no-bill state is covered."
+        ]
+      },
+      {
+        "id": "CUS-TRACK-03",
+        "title": "Material bill sheet",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Bill photo (tap to zoom), line items, total, \"paid at cost, no markup\"; Approve and Ask a question actions; sheet cannot be dismissed without an answer."
+        ]
+      },
+      {
+        "id": "CUS-TRACK-04",
+        "title": "Share gate pass",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Customer can share the visitor code with the gate through WhatsApp."
+        ]
+      },
+      {
+        "id": "CUS-TRACK-05",
+        "title": "Call-off handling in tracking",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "If the worker calls off, the screen shows the substitute status."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-PAY",
+    "name": "Job done, pay & receipt",
+    "surface": "Customer app",
+    "milestone": "M6",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-PAY",
+      "CUS-TRACK"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-PAY-01",
+        "title": "Job done bill",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows line items, approved material, total, tip chips (No tip, ₹20, ₹50, ₹100) and \"tips go 100% to the worker\"."
+        ]
+      },
+      {
+        "id": "CUS-PAY-02",
+        "title": "Pay with any UPI app or UPI ID",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Pay launches a UPI intent; Enter UPI ID is the alternative.",
+          "Failed payment shows an error with Retry."
+        ]
+      },
+      {
+        "id": "CUS-PAY-03",
+        "title": "Payment successful",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows confirmation and receipt link, then moves to rating."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-SUP",
+    "name": "Ratings, problems, help & notifications",
+    "surface": "Customer app",
+    "milestone": "M7",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-NTF",
+      "CUS-PAY"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-SUP-01",
+        "title": "Rate the worker",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "1-5 stars; 1-2 stars asks what went wrong."
+        ]
+      },
+      {
+        "id": "CUS-SUP-02",
+        "title": "Report a problem",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Choose a category, add text and photos; a sent confirmation follows."
+        ]
+      },
+      {
+        "id": "CUS-SUP-03",
+        "title": "Notifications inbox",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Chronological list with unread marker and empty state; items deep-link to the booking."
+        ]
+      },
+      {
+        "id": "CUS-SUP-04",
+        "title": "Help and support",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Searchable help topics with contact action; search results state covered."
+        ]
+      },
+      {
+        "id": "CUS-SUP-05",
+        "title": "Push permission and handling",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "App requests push permission after first booking and routes taps to the right screen."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "CUS-REG",
+    "name": "Regular help management & substitute notice",
+    "surface": "Customer app",
+    "milestone": "M8",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-REG",
+      "CUS-BOOK"
+    ],
+    "requirements": [
+      {
+        "id": "CUS-REG-01",
+        "title": "Manage regular help",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows worker, schedule, month calendar (Present, Substitute, Skipped by you), visit count and amount so far."
+        ]
+      },
+      {
+        "id": "CUS-REG-02",
+        "title": "Skip a day, pause, change time or worker, end service",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Each action confirms and updates the calendar and next debit."
+        ]
+      },
+      {
+        "id": "CUS-REG-03",
+        "title": "UPI AutoPay mandate card",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows monthly cap and next debit date; failed state prompts a fix."
+        ]
+      },
+      {
+        "id": "CUS-REG-04",
+        "title": "Substitute arranged notice",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Tells the customer who is coming instead; still-searching and skipped-today states covered."
+        ]
+      },
+      {
+        "id": "CUS-REG-05",
+        "title": "Substitute guarantee message",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Customer sees \"Substitute guarantee applied\" and pays the regular rate only."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PAR-ONB",
+    "name": "Partner sign-up: language, phone, trade",
+    "surface": "Partner app",
+    "milestone": "M1",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-AUTH",
+      "PLT-I18N"
+    ],
+    "requirements": [
+      {
+        "id": "PAR-ONB-01",
+        "title": "Language selection",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Hindi is default with English option; choice persists."
+        ]
+      },
+      {
+        "id": "PAR-ONB-02",
+        "title": "Mobile and OTP with optional referral",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Phone and OTP on one screen; optional referral by a fellow worker; wrong code state covered."
+        ]
+      },
+      {
+        "id": "PAR-ONB-03",
+        "title": "Trade and experience",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Choose trade, years of experience and work area; nothing selected blocks Continue."
+        ]
+      },
+      {
+        "id": "PAR-ONB-04",
+        "title": "Step progress and ListenButton",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Every step shows StepProgress (चरण n / 4) and a ListenButton that plays Hindi instructions."
+        ]
+      },
+      {
+        "id": "PAR-ONB-05",
+        "title": "Ops-assisted sign-up at field camps",
+        "repos": [
+          "api",
+          "mobile"
+        ],
+        "acceptance": [
+          "An ops agent can complete the same steps on behalf of a worker (Assumption: via the admin camp tool)."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PAR-KYC",
+    "name": "Partner identity, UPI & review status",
+    "surface": "Partner app",
+    "milestone": "M1",
+    "repos": [
+      "api",
+      "mobile"
+    ],
+    "depends_on": [
+      "API-AUTH",
+      "PAR-ONB"
+    ],
+    "requirements": [
+      {
+        "id": "PAR-KYC-01",
+        "title": "Identity via DigiLocker",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Fetches Aadhaar through DigiLocker and shows name with XXXX XXXX 4821 only; full number is not stored.",
+          "Pending state is shown while DigiLocker is in progress."
+        ]
+      },
+      {
+        "id": "PAR-KYC-02",
+        "title": "Selfie capture and match",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Selfie is matched to the ID photo; mismatch asks to retake."
+        ]
+      },
+      {
+        "id": "PAR-KYC-03",
+        "title": "Police verification consent",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Consent text explains data is sent to police and may take days; consent is required to continue."
+        ]
+      },
+      {
+        "id": "PAR-KYC-04",
+        "title": "UPI ID entry",
+        "repos": [
+          "api",
+          "mobile"
+        ],
+        "acceptance": [
+          "Validates format (name@bank) and checks the bank name against the Aadhaar name; shows name mismatch and invalid ID errors."
+        ]
+      },
+      {
+        "id": "PAR-KYC-05",
+        "title": "Under review status",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows police check sent and skill test booked; approved and not approved states (reason shown) covered."
+        ]
+      },
+      {
+        "id": "PAR-KYC-06",
+        "title": "Go online after approval",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Approved partners can go online; accident cover is switched on."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PAR-PRO",
+    "name": "Partner profile",
+    "surface": "Partner app",
+    "milestone": "M3",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-ACC",
+      "PAR-KYC"
+    ],
+    "requirements": [
+      {
+        "id": "PAR-PRO-01",
+        "title": "Profile screen",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows name, trade, tier (Helper or Trade), verification badges, language toggle and documents."
+        ]
+      },
+      {
+        "id": "PAR-PRO-02",
+        "title": "Expired document state",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "An expired document shows a danger banner with the action to renew."
+        ]
+      },
+      {
+        "id": "PAR-PRO-03",
+        "title": "Edit details",
+        "repos": [
+          "api",
+          "mobile"
+        ],
+        "acceptance": [
+          "Partner can edit work area and trade details; sensitive KYC fields are read-only."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PAR-HOME",
+    "name": "Partner home, job offers, my jobs & availability",
+    "surface": "Partner app",
+    "milestone": "M4",
+    "repos": [
+      "api",
+      "mobile"
+    ],
+    "depends_on": [
+      "API-BKG",
+      "PAR-KYC"
+    ],
+    "requirements": [
+      {
+        "id": "PAR-HOME-01",
+        "title": "Partner home",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Greeting, language toggle, SOS button, online toggle with radius, today earnings and nearby jobs list with Accept and Decline; offline and no-offers states covered."
+        ]
+      },
+      {
+        "id": "PAR-HOME-02",
+        "title": "Incoming job offer",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Full-screen offer with countdown ring, price, distance, time, society and tower only; full address is shown after accepting; ListenButton available."
+        ]
+      },
+      {
+        "id": "PAR-HOME-03",
+        "title": "Offer expired or taken",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Expired and taken-by-someone-else states are shown."
+        ]
+      },
+      {
+        "id": "PAR-HOME-04",
+        "title": "Job detail",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "After accept, shows full address, items, photos, voice note, material choice and customer first name."
+        ]
+      },
+      {
+        "id": "PAR-HOME-05",
+        "title": "My jobs",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Upcoming and Done tabs with empty states."
+        ]
+      },
+      {
+        "id": "PAR-HOME-06",
+        "title": "Call off (Can not come)",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Partner picks a reason and sends; sent and substitute-found states covered."
+        ]
+      },
+      {
+        "id": "PAR-HOME-07",
+        "title": "Availability",
+        "repos": [
+          "api",
+          "mobile"
+        ],
+        "acceptance": [
+          "Weekly availability saved with a toast; used by matching."
+        ]
+      },
+      {
+        "id": "PAR-HOME-08",
+        "title": "Realtime offers",
+        "repos": [
+          "api",
+          "mobile"
+        ],
+        "acceptance": [
+          "New offers arrive by push and in-app update within the offer timeout."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PAR-JOB",
+    "name": "Partner job execution",
+    "surface": "Partner app",
+    "milestone": "M5",
+    "repos": [
+      "api",
+      "mobile"
+    ],
+    "depends_on": [
+      "API-JOB",
+      "PAR-HOME"
+    ],
+    "requirements": [
+      {
+        "id": "PAR-JOB-01",
+        "title": "On the way",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Starts location sharing and shows navigation and ETA; running-late prompt covered."
+        ]
+      },
+      {
+        "id": "PAR-JOB-02",
+        "title": "Arrived and start code",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Geofence confirms the partner is at the address; 4-digit start code from the customer is entered; outside-geofence and wrong-code states covered.",
+          "Fallback explains the customer sees the code in their app and to call them."
+        ]
+      },
+      {
+        "id": "PAR-JOB-03",
+        "title": "Job in progress",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows timer, items and actions to add a material bill or finish."
+        ]
+      },
+      {
+        "id": "PAR-JOB-04",
+        "title": "Add material bill",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Photograph shop bill, enter lines and total; waits for approval; customer-asked-a-question state covered."
+        ]
+      },
+      {
+        "id": "PAR-JOB-05",
+        "title": "Job done",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Marks complete; waiting-for-payment state until the customer pays."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PAR-SAF",
+    "name": "Partner safety: SOS",
+    "surface": "Partner app",
+    "milestone": "M5",
+    "repos": [
+      "api",
+      "mobile"
+    ],
+    "depends_on": [
+      "API-JOB"
+    ],
+    "requirements": [
+      {
+        "id": "PAR-SAF-01",
+        "title": "SOS entry point on key screens",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "An SOS pill (rose, white 14/700, height 44) appears on home and offer or job screens."
+        ]
+      },
+      {
+        "id": "PAR-SAF-02",
+        "title": "SOS flow and alert sent",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Confirms intent, sends location to ops, shows Alert sent state."
+        ]
+      },
+      {
+        "id": "PAR-SAF-03",
+        "title": "Ops handling of SOS",
+        "repos": [
+          "api",
+          "admin"
+        ],
+        "acceptance": [
+          "SOS appears at the top of the ops dashboard and dispatch desk (Assumption)."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PAR-ERN",
+    "name": "Partner earnings & payouts",
+    "surface": "Partner app",
+    "milestone": "M6",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-PAY",
+      "PAR-JOB"
+    ],
+    "requirements": [
+      {
+        "id": "PAR-ERN-01",
+        "title": "Earnings screen",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows today total, UPI destination, today payments with status, last 7 days chart and total; no-jobs-yet state covered."
+        ]
+      },
+      {
+        "id": "PAR-ERN-02",
+        "title": "Payout history",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Lists payouts with date, amount and status."
+        ]
+      },
+      {
+        "id": "PAR-ERN-03",
+        "title": "Material refund line",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Material reimbursed at cost is shown separately from earnings."
+        ]
+      },
+      {
+        "id": "PAR-ERN-04",
+        "title": "Accident cover and e-Shram help",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows accident cover on and an offer to help create an e-Shram card (Assumption: opens a help request)."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PAR-SUP",
+    "name": "Partner ratings & notifications",
+    "surface": "Partner app",
+    "milestone": "M7",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-NTF",
+      "PAR-JOB"
+    ],
+    "requirements": [
+      {
+        "id": "PAR-SUP-01",
+        "title": "Ratings screen",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows average and recent reviews; fewer-than-5-ratings state explains why the average is hidden."
+        ]
+      },
+      {
+        "id": "PAR-SUP-02",
+        "title": "Rate the customer",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "After each job the partner rates the customer."
+        ]
+      },
+      {
+        "id": "PAR-SUP-03",
+        "title": "Notifications inbox",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "List with empty state and deep links."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PAR-GRO",
+    "name": "Partner growth: regular clients & training",
+    "surface": "Partner app",
+    "milestone": "M8",
+    "repos": [
+      "mobile"
+    ],
+    "depends_on": [
+      "API-REG",
+      "PAR-HOME"
+    ],
+    "requirements": [
+      {
+        "id": "PAR-GRO-01",
+        "title": "Regular clients (cook)",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Lists recurring households, schedule and monthly earnings; empty state covered."
+        ]
+      },
+      {
+        "id": "PAR-GRO-02",
+        "title": "Training and skill test",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Shows training videos and the skill test booking (field camp); Test booked state covered."
+        ]
+      },
+      {
+        "id": "PAR-GRO-03",
+        "title": "Tier upgrade",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "After passing the skill test the partner sees the Trade tier and day rate; otherwise Helper tier only."
+        ]
+      },
+      {
+        "id": "PAR-GRO-04",
+        "title": "Referral share",
+        "repos": [
+          "api",
+          "mobile"
+        ],
+        "acceptance": [
+          "Partner can share a referral code (Assumption)."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-AUTH",
+    "name": "Admin sign-in with two-step code",
+    "surface": "Admin console",
+    "milestone": "M1",
+    "repos": [
+      "admin"
+    ],
+    "depends_on": [
+      "API-AUTH"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-AUTH-01",
+        "title": "Email and password sign-in",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Uses @supabase/ssr; wrong password shows an error; five tries lock for 15 minutes."
+        ]
+      },
+      {
+        "id": "ADM-AUTH-02",
+        "title": "TOTP code step",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "6-digit authenticator code is required after the password; wrong-code state covered; Verify is the only marigold button in admin."
+        ]
+      },
+      {
+        "id": "ADM-AUTH-03",
+        "title": "Role-based landing and route guards",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "After sign-in users land on the dashboard for their role (ops, verification or finance).",
+          "Routes the role cannot use return an access-denied page."
+        ]
+      },
+      {
+        "id": "ADM-AUTH-04",
+        "title": "Lost phone reset",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Another admin can reset two-step authentication for a user."
+        ]
+      },
+      {
+        "id": "ADM-AUTH-05",
+        "title": "Sign-in audit",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Every sign-in attempt is written to the audit log."
+        ]
+      },
+      {
+        "id": "ADM-AUTH-06",
+        "title": "Admin shell and navigation",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Sidebar with 17 fixed items and count badges; main layout per the spec."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-VER",
+    "name": "Worker verification queue",
+    "surface": "Admin console",
+    "milestone": "M1",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "ADM-AUTH",
+      "PAR-KYC"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-VER-01",
+        "title": "Verification queue",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Lists waiting workers with status (Police pending, Ready to approve, Skill test due, Name mismatch, New) and age."
+        ]
+      },
+      {
+        "id": "ADM-VER-02",
+        "title": "Checks panel",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Shows Phone OTP, Aadhaar eKYC, Photo match, UPI name check, Police verification, Skill test each with a status."
+        ]
+      },
+      {
+        "id": "ADM-VER-03",
+        "title": "Approval rules",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Approve is disabled with a reason until police verification passes.",
+          "Before the skill test the worker is limited to helper jobs."
+        ]
+      },
+      {
+        "id": "ADM-VER-04",
+        "title": "Actions: approve, chase police, ask for document, reject",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Each action is written to the audit log; reject sends a reason by SMS."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-RTC",
+    "name": "Rate cards",
+    "surface": "Admin console",
+    "milestone": "M2",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "ADM-AUTH",
+      "API-CAT"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-RTC-01",
+        "title": "Rate card editor",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Shows services of a category with unit, customer price, worker payout, commission ([COMMISSION %]) and Active toggle."
+        ]
+      },
+      {
+        "id": "ADM-RTC-02",
+        "title": "Draft changes and publish with effective date",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Edits are unpublished until Publish changes with an effective date; Discard reverts."
+        ]
+      },
+      {
+        "id": "ADM-RTC-03",
+        "title": "Festival surge",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Add surge by category or service with a date window and percentage."
+        ]
+      },
+      {
+        "id": "ADM-RTC-04",
+        "title": "Change history",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Shows effective date, change, author and note."
+        ]
+      },
+      {
+        "id": "ADM-RTC-05",
+        "title": "Add service",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Creates a service under a category."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-DSP",
+    "name": "Dispatch desk",
+    "surface": "Admin console",
+    "milestone": "M4",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "ADM-AUTH",
+      "API-BKG"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-DSP-01",
+        "title": "At-risk queue",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Lists urgent, late and unfilled bookings with age and reason; empty state covered."
+        ]
+      },
+      {
+        "id": "ADM-DSP-02",
+        "title": "Booking panel with substitute rule",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Shows booking details and the substitute rule: offer a verified substitute first, widen radius if none accepts."
+        ]
+      },
+      {
+        "id": "ADM-DSP-03",
+        "title": "Ranked candidates",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Ranks police-verified workers by distance, rating, load and tier; Assign confirms and Offer sends a push with a timer."
+        ]
+      },
+      {
+        "id": "ADM-DSP-04",
+        "title": "Dispatch actions",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Offer to top 3, Call customer, Widen radius."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-FIN",
+    "name": "UPI payouts, payments & refunds",
+    "surface": "Admin console",
+    "milestone": "M6",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "ADM-AUTH",
+      "API-PAY"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-FIN-01",
+        "title": "Payouts list",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Lists payouts by status with retry for failures; no-failures state covered."
+        ]
+      },
+      {
+        "id": "ADM-FIN-02",
+        "title": "Payments list and detail",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Search payments by booking or phone with status."
+        ]
+      },
+      {
+        "id": "ADM-FIN-03",
+        "title": "Refund issue and approval",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Finance can issue and approve refunds; role matrix restricts it to Finance and Admin."
+        ]
+      },
+      {
+        "id": "ADM-FIN-04",
+        "title": "Daily reconciliation export",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Export CSV of payments, refunds and payouts."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-OPS",
+    "name": "Ops dashboard",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "ADM-DSP",
+      "API-BKG"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-OPS-01",
+        "title": "KPI tiles",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Fill rate, median time to assign, no-shows, workers online and bookings today with target footnotes (targets are config, not fixed)."
+        ]
+      },
+      {
+        "id": "ADM-OPS-02",
+        "title": "Needs action list",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Urgent, Late and Review items with actions; empty state covered."
+        ]
+      },
+      {
+        "id": "ADM-OPS-03",
+        "title": "Live coverage by society",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Grid of societies showing worker free, job in progress and unfilled."
+        ]
+      },
+      {
+        "id": "ADM-OPS-04",
+        "title": "Today by category table",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Booked, filled, median assign time and no-shows by category."
+        ]
+      },
+      {
+        "id": "ADM-OPS-05",
+        "title": "Off-app risk",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Flags repeat customers (booked 3 or more times then quiet for 14+ days) with a household list."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-BKG",
+    "name": "Bookings & booking detail",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "API-BKG"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-BKG-01",
+        "title": "Bookings list with tabs and filters",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Tabs with counts, search and filters; no-results state covered."
+        ]
+      },
+      {
+        "id": "ADM-BKG-02",
+        "title": "Booking detail",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Timeline from booking_status_events, customer, worker, items, bill, payments and notes."
+        ]
+      },
+      {
+        "id": "ADM-BKG-03",
+        "title": "Reassign and cancel",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Allowed for Ops and Admin; canceled and refunded states visible."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-CUS",
+    "name": "Customers & Customer 360",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "API-BKG"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-CUS-01",
+        "title": "Customers list",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Search by name or phone with masked phone numbers (+91 98••• ••210)."
+        ]
+      },
+      {
+        "id": "ADM-CUS-02",
+        "title": "Customer 360",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Bookings, spend, ratings, complaints; gone-quiet risk flag."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-WRK",
+    "name": "Workers directory & Worker 360",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "ADM-VER"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-WRK-01",
+        "title": "Workers list with tabs",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Filter by status, trade, tier; no-results state covered."
+        ]
+      },
+      {
+        "id": "ADM-WRK-02",
+        "title": "Worker 360",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Jobs, ratings, earnings, documents, verification state, tier and suspend action."
+        ]
+      },
+      {
+        "id": "ADM-WRK-03",
+        "title": "Suspend and change tier",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Allowed for Ops, Verification and Admin; audited."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-CAMP",
+    "name": "Field camps & skill tests",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "ADM-VER"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-CAMP-01",
+        "title": "Camp schedule",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Create camps with place, date and capacity; camp full state shown."
+        ]
+      },
+      {
+        "id": "ADM-CAMP-02",
+        "title": "Skill test results entry",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Enter results per worker; passing moves the worker to the trade tier."
+        ]
+      },
+      {
+        "id": "ADM-CAMP-03",
+        "title": "Assisted sign-up at camp",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Ops agent can register a worker at a camp (Assumption)."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-DIS",
+    "name": "Disputes",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "API-NTF"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-DIS-01",
+        "title": "Disputes queue with SLA",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Open and Resolved tabs with SLA timer; breached state highlighted."
+        ]
+      },
+      {
+        "id": "ADM-DIS-02",
+        "title": "Resolution actions",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Arrange rework, issue refund or reject with a note; audited."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-SOC",
+    "name": "Societies & RWAs",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "API-ACC"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-SOC-01",
+        "title": "Societies list and drawer",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "List with worker coverage and RWA contact; drawer shows gate rules."
+        ]
+      },
+      {
+        "id": "ADM-SOC-02",
+        "title": "Add and edit societies",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Create or edit a society record."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-RPT",
+    "name": "Reports",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "ADM-BKG",
+      "ADM-FIN"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-RPT-01",
+        "title": "Reports with date ranges",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Choose a date range; show bookings, fill rate, GMV, commission, payouts (final metrics list is an open question)."
+        ]
+      },
+      {
+        "id": "ADM-RPT-02",
+        "title": "Export",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Export any report as CSV."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-BRD",
+    "name": "Broadcast",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "API-NTF"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-BRD-01",
+        "title": "Compose and target",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Select audience, channel and message; Ops and Admin can send."
+        ]
+      },
+      {
+        "id": "ADM-BRD-02",
+        "title": "DLT template guard",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Sending is blocked with an explanation when there is no approved DLT template."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-STF",
+    "name": "Staff & roles",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "ADM-AUTH"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-STF-01",
+        "title": "Staff list",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Shows name, email, role (Admin, Ops, Verification, Finance), two-step status and last sign-in."
+        ]
+      },
+      {
+        "id": "ADM-STF-02",
+        "title": "Invite staff sheet",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Invite by email with a role; pending invites are listed."
+        ]
+      },
+      {
+        "id": "ADM-STF-03",
+        "title": "Roles matrix enforcement",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "The roles matrix in PRD section 10.4 is enforced in the API and in route guards."
+        ]
+      },
+      {
+        "id": "ADM-STF-04",
+        "title": "Require two-step by date",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Staff without two-step are flagged with a required-by date."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-SET",
+    "name": "Settings",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "ADM-AUTH",
+      "API-BKG"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-SET-01",
+        "title": "Service area and matching settings",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Edit area, radius, offer timeout, workers per round and escalation minutes; changes apply to new bookings only."
+        ]
+      },
+      {
+        "id": "ADM-SET-02",
+        "title": "Substitute, cancellation fee and rework guarantee settings",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Configurable minutes before slot, fee after assignment and rework days."
+        ]
+      },
+      {
+        "id": "ADM-SET-03",
+        "title": "Commission by category",
+        "repos": [
+          "admin",
+          "api"
+        ],
+        "acceptance": [
+          "Edit commission for house help, cook, repair trades, project trades and party helper ([COMMISSION %])."
+        ]
+      },
+      {
+        "id": "ADM-SET-04",
+        "title": "Languages",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Shows Hindi and English as the supported languages."
+        ]
+      },
+      {
+        "id": "ADM-SET-05",
+        "title": "Unsaved changes bar",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Shows count of unsaved changes with Discard changes and Save settings."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ADM-AUD",
+    "name": "Audit log",
+    "surface": "Admin console",
+    "milestone": "M9",
+    "repos": [
+      "admin",
+      "api"
+    ],
+    "depends_on": [
+      "ADM-AUTH"
+    ],
+    "requirements": [
+      {
+        "id": "ADM-AUD-01",
+        "title": "Audit log viewer",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Filter by actor, action, entity and date."
+        ]
+      },
+      {
+        "id": "ADM-AUD-02",
+        "title": "Write path",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "All admin mutations and sign-ins insert an audit_logs row; rows are insert-only."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PLT-INF",
+    "name": "Infrastructure & deployment",
+    "surface": "Platform",
+    "milestone": "M0",
+    "repos": [
+      "api",
+      "admin",
+      "mobile"
+    ],
+    "depends_on": [
+      "PLT-FND"
+    ],
+    "requirements": [
+      {
+        "id": "PLT-INF-01",
+        "title": "Hosted Supabase projects: staging and production",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Both projects exist in the Mumbai region with phone auth and TOTP MFA enabled.",
+          "Migrations reach staging automatically after merge and production only through an approved release job.",
+          "Anon and service-role keys live only in secret stores."
+        ]
+      },
+      {
+        "id": "PLT-INF-02",
+        "title": "API hosting and continuous deployment",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "After a merge to main, the staging API answers GET /api/v1/health with 200 within 10 minutes.",
+          "Production deploys only through an approved job, and a rollback to the previous release is documented and tested once."
+        ]
+      },
+      {
+        "id": "PLT-INF-03",
+        "title": "Admin hosting on Vercel with preview deploys",
+        "repos": [
+          "admin"
+        ],
+        "acceptance": [
+          "Every PR gets a preview URL that signs in against staging.",
+          "Production promotion is a manual step."
+        ]
+      },
+      {
+        "id": "PLT-INF-04",
+        "title": "Secrets and environment configuration in CI/CD",
+        "repos": [
+          "api",
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "Deploy jobs read secrets only from GitHub environments or the host's secret store.",
+          "A committed secret is blocked or flagged by CI."
+        ]
+      },
+      {
+        "id": "PLT-INF-05",
+        "title": "Domains, DNS and TLS",
+        "repos": [
+          "api",
+          "admin"
+        ],
+        "acceptance": [
+          "Staging and production API and admin are reachable on HTTPS custom domains.",
+          "CORS allows only the admin origins of the same environment."
+        ]
+      },
+      {
+        "id": "PLT-INF-06",
+        "title": "Transactional email (SMTP) for Supabase Auth",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "Admin invite and password reset emails are delivered from the product domain and pass SPF/DKIM.",
+          "The built-in Supabase email sender is not used in staging or production."
+        ]
+      },
+      {
+        "id": "PLT-INF-07",
+        "title": "Branch protection and required checks",
+        "repos": [
+          "api",
+          "admin",
+          "mobile"
+        ],
+        "acceptance": [
+          "A direct push or a PR with failing CI cannot land on main."
+        ]
+      },
+      {
+        "id": "PLT-INF-08",
+        "title": "Database backups and point-in-time recovery",
+        "repos": [
+          "api"
+        ],
+        "acceptance": [
+          "PITR is enabled on production.",
+          "One restore drill has been completed and the runbook is in the docs."
+        ]
+      },
+      {
+        "id": "PLT-INF-09",
+        "title": "Mobile build variants and CI builds",
+        "repos": [
+          "mobile"
+        ],
+        "acceptance": [
+          "Staging and production builds install side by side and point at their own backends.",
+          "Each PR produces a downloadable Android build."
+        ]
+      },
+      {
+        "id": "PLT-INF-10",
+        "title": "Firebase project and APNs key for push notifications",
+        "repos": [
+          "api",
+          "mobile"
+        ],
+        "acceptance": [
+          "A test push from the Firebase console reaches a staging build on Android and iOS.",
+          "The API can send a push using the stored service account (unblocks API-NTF-01)."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "PLT-VND",
+    "name": "Vendor & account onboarding (long lead time)",
+    "surface": "Platform",
+    "milestone": "M0",
+    "repos": [
+      "docs"
+    ],
+    "depends_on": [],
+    "requirements": [
+      {
+        "id": "PLT-VND-01",
+        "title": "SMS and WhatsApp provider with TRAI DLT registration",
+        "repos": [
+          "docs"
+        ],
+        "acceptance": [
+          "OTP SMS is delivered to numbers on all major Indian operators from staging.",
+          "Approved template IDs are recorded in docs/VENDORS.md."
+        ]
+      },
+      {
+        "id": "PLT-VND-02",
+        "title": "DigiLocker / API Setu access for Aadhaar eKYC",
+        "repos": [
+          "docs"
+        ],
+        "acceptance": [
+          "Sandbox credentials work against the DigiLocker adapter in staging.",
+          "Production access is approved or a dated plan exists."
+        ]
+      },
+      {
+        "id": "PLT-VND-03",
+        "title": "Payment gateway: UPI collect, AutoPay, payouts and VPA validation",
+        "repos": [
+          "docs"
+        ],
+        "acceptance": [
+          "Test-mode keys are in the staging secret store and VPA validation works in sandbox.",
+          "Live activation is submitted."
+        ]
+      },
+      {
+        "id": "PLT-VND-04",
+        "title": "Apple Developer Program and Google Play Console accounts",
+        "repos": [
+          "docs"
+        ],
+        "acceptance": [
+          "Both accounts are active, bundle IDs are reserved, and a test build can reach TestFlight and Play internal testing."
+        ]
+      },
+      {
+        "id": "PLT-VND-05",
+        "title": "Police verification provider",
+        "repos": [
+          "docs"
+        ],
+        "acceptance": [
+          "A provider is chosen with known turnaround and cost; API or manual status update path is decided (feeds ADM-VER)."
+        ]
+      },
+      {
+        "id": "PLT-VND-06",
+        "title": "Maps, geocoding and live location provider",
+        "repos": [
+          "docs"
+        ],
+        "acceptance": [
+          "Restricted keys exist for Android, iOS and server, with billing alerts configured."
+        ]
+      },
+      {
+        "id": "PLT-VND-07",
+        "title": "Face match and liveness provider for partner selfies",
+        "repos": [
+          "docs"
+        ],
+        "acceptance": [
+          "A provider and thresholds are chosen; sandbox credentials work against the face-match adapter."
+        ]
+      },
+      {
+        "id": "PLT-VND-08",
+        "title": "Legal and compliance basics: privacy policy, terms, DPDP",
+        "repos": [
+          "docs"
+        ],
+        "acceptance": [
+          "Privacy policy and terms are published at stable URLs.",
+          "A grievance officer and retention periods are named in the PRD."
+        ]
+      }
+    ]
+  }
+]

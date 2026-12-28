@@ -1,0 +1,41 @@
+{
+  "migIndex": 1,
+  "data": [
+    {
+      "path": "assets/fonts/Baloo2-Bold.ttf",
+      "sha1": "a6f3382942ff5236f9526f8610dcb80e34b1cf5d"
+    },
+    {
+      "path": "assets/fonts/Baloo2-ExtraBold.ttf",
+      "sha1": "2970d5c667f2cf354486fd3d2626532d2eed009c"
+    },
+    {
+      "path": "assets/fonts/Baloo2-SemiBold.ttf",
+      "sha1": "d34c34ca8cb6a466a9ad6c0d06737bca2fd73eee"
+    },
+    {
+      "path": "assets/fonts/Hind-Bold.ttf",
+      "sha1": "3e31770c8409b78cd98dea1c9379599c73e9a32d"
+    },
+    {
+      "path": "assets/fonts/Hind-Medium.ttf",
+      "sha1": "6d1634a8f97c8426d0a74fadef56dfda9caefb50"
+    },
+    {
+      "path": "assets/fonts/Hind-Regular.ttf",
+      "sha1": "cea8da84b9c4a9c7ebad8fc0084d4e624de0609e"
+    },
+    {
+      "path": "assets/fonts/Hind-SemiBold.ttf",
+      "sha1": "6d38b523c12a634a69697b6ecacd176a8fd2160f"
+    },
+    {
+      "path": "assets/fonts/OFL-Baloo2.txt",
+      "sha1": "e15680e97f4d2aaf5b12ad48e7bfa8a443c291de"
+    },
+    {
+      "path": "assets/fonts/OFL-Hind.txt",
+      "sha1": "061a0eb53e237388221e0f7b502582e16bd68dd4"
+    }
+  ]
+}

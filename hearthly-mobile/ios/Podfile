@@ -1,0 +1,62 @@
+# Resolve react_native_pods.rb with node to allow for hoisting
+require Pod::Executable.execute_command('node', ['-p',
+  'require.resolve(
+    "react-native/scripts/react_native_pods.rb",
+    {paths: [process.argv[1]]},
+  )', __dir__]).strip
+
+platform :ios, min_ios_version_supported
+
+# Build configurations: Debug/Release x Staging/Prod (see README).
+project 'HearthlyMobile',
+  'Debug-Staging' => :debug,
+  'Debug-Prod' => :debug,
+  'Release-Staging' => :release,
+  'Release-Prod' => :release
+
+# React Native Firebase resolves Firebase via SwiftPM (rnfirebase.io/ios-spm),
+# which requires dynamic pod linkage. USE_FRAMEWORKS=static is not supported.
+prepare_react_native_project!
+
+Pod::UI.puts "Configuring Pod with dynamically linked Frameworks (react-native-firebase)".green
+use_frameworks! :linkage => :dynamic
+
+target 'HearthlyMobile' do
+  config = use_native_modules!
+
+  use_react_native!(
+    :path => config[:reactNativePath],
+    # An absolute path to your application root.
+    :app_path => "#{Pod::Config.instance.installation_root}/.."
+  )
+
+  post_install do |installer|
+    react_native_post_install(
+      installer,
+      config[:reactNativePath],
+      :mac_catalyst_enabled => false,
+      # :ccache_enabled => true
+    )
+
+    # Some pods' resource-bundle targets declare iOS 9/13, which current Xcode
+    # rejects (supported range starts at 15.0).
+    # Dynamic frameworks must link what they use: react-native-image-picker
+    # references kUTType*/UTType* (MobileCoreServices, UniformTypeIdentifiers) without linking them.
+    installer.pods_project.targets.each do |t|
+      next unless t.name == 'react-native-image-picker'
+      t.build_configurations.each do |c|
+        c.build_settings['OTHER_LDFLAGS'] = ['$(inherited)', '-framework', 'MobileCoreServices', '-framework', 'UniformTypeIdentifiers']
+      end
+    end
+
+    min = Gem::Version.new(min_ios_version_supported.to_s)
+    installer.pods_project.targets.each do |t|
+      t.build_configurations.each do |c|
+        cur = c.build_settings['IPHONEOS_DEPLOYMENT_TARGET']
+        if cur && Gem::Version.new(cur.to_s) < min
+          c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = min.to_s
+        end
+      end
+    end
+  end
+end

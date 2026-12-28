@@ -1,0 +1,78 @@
+name: CI
+on:
+  push:
+    branches: [main, development]
+  pull_request:
+
+# Cancel superseded runs on the same ref.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: lint, type-check, test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Type-check
+        run: npm run typecheck
+      - name: Test
+        run: npm test -- --ci
+
+  android-staging-apk:
+    name: android staging debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      APP_ENV: staging
+      GOOGLE_SERVICES_STAGING_B64: ${{ secrets.GOOGLE_SERVICES_STAGING_B64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: npm ci
+      # Without the secret (forks, fresh repos) no google-services.json is
+      # written; build.gradle then skips the google-services plugin and the
+      # APK builds with Firebase inert (push is best effort in the app).
+      # With the secret, the Android file must be written: a bad secret fails
+      # the job instead of quietly building without Firebase. (The iOS plist
+      # is not needed here, so the script's "iOS file missing" is ignored.)
+      - name: Firebase config (staging)
+        run: |
+          if [ -n "$GOOGLE_SERVICES_STAGING_B64" ]; then
+            scripts/firebase-config.sh staging || true
+            if ! python3 -m json.tool android/app/src/staging/google-services.json > /dev/null; then
+              echo "::error::GOOGLE_SERVICES_STAGING_B64 did not decode to a valid google-services.json"
+              exit 1
+            fi
+            echo "Firebase config written from secret"
+          else
+            echo "GOOGLE_SERVICES_STAGING_B64 not set; building without Firebase"
+          fi
+      - name: Build stagingDebug APK
+        working-directory: android
+        run: ./gradlew assembleStagingDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hearthly-staging-debug-apk
+          path: android/app/build/outputs/apk/staging/debug/*.apk
+          if-no-files-found: error

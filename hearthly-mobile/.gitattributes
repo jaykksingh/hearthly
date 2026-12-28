@@ -1,0 +1,6 @@
+# The Gradle wrapper must keep its line endings on every OS: a gradlew checked out with CRLF
+# fails on macOS, Linux and CI ("/bin/sh^M: bad interpreter"). gradlew.bat is kept byte for
+# byte (it is stored with CRLF, which Windows needs).
+android/gradlew text eol=lf
+*.sh text eol=lf
+*.bat -text
