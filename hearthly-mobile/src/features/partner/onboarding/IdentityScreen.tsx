@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
@@ -15,71 +15,167 @@ import {
   Title,
 } from '@/shared/components';
 import { demoFlags } from '@/config/demo';
-import { openAppSettings } from '@/services/selfie';
+import { usePartner } from '@/features/auth/session';
+import { isApiError } from '@/services/api';
+import {
+  CameraDeniedError,
+  captureSelfie,
+  openAppSettings,
+} from '@/services/selfie';
 import { localizeProper } from '@/shared/format';
 import { useLang } from '@/shared/hooks/useLang';
 import { colors, spacing } from '@/shared/theme';
 import type { PartnerOnboardingParamList } from '@/types';
 import { PartnerStepHeader } from '../PartnerStepHeader';
 import { partnerClip } from '../clips';
-import { onboardingSample } from '../data';
+import {
+  checkSelfie,
+  completeAadhaar,
+  givePoliceConsent,
+  openIfAlreadySent,
+  startAadhaar,
+} from '../api';
+import { partnerErrorMessage } from '../errors';
 
-type AadhaarState = 'idle' | 'pending' | 'done';
-type SelfieState =
-  | 'idle'
-  | 'capturing'
-  | 'checking'
-  | 'matched'
-  | 'mismatch'
-  | 'denied';
+/** `working`: a call is running; `waiting`: the person is in DigiLocker. */
+type AadhaarStep = 'idle' | 'working' | 'waiting';
+type SelfieStep = 'idle' | 'camera' | 'checking' | 'denied';
 
 /**
- * P04: Aadhaar via DigiLocker, selfie, police consent. Every step shows its
- * own states (static demo: the first selfie does not match so the retake
- * state is reachable; nothing completes on its own except the short
- * "checking" pause).
+ * The stand-in DigiLocker of a test API (PROVIDER_MODE=stub) has no page to
+ * open, and any code completes it. The real vendor is not chosen yet: its page
+ * opens in the browser, and reading the code it sends back to the app comes
+ * with that integration.
+ */
+const isStub = (url: string) => /^https:\/\/[^/]*\.stub\./.test(url);
+const STUB_CODE = 'stub';
+
+/**
+ * P04 (PAR-KYC-01..03): Aadhaar via DigiLocker, selfie, police consent. What is
+ * done comes from the API (usePartner), so someone coming back continues where
+ * they stopped.
  */
 export default function IdentityScreen({
   navigation,
 }: NativeStackScreenProps<PartnerOnboardingParamList, 'Identity'>) {
   const { t } = useTranslation();
   const { lang } = useLang();
-  const [aadhaar, setAadhaar] = useState<AadhaarState>('idle');
-  const [selfie, setSelfie] = useState<SelfieState>('idle');
-  const [attempts, setAttempts] = useState(0);
-  const [consent, setConsent] = useState(false);
-  const aadhaarDone = aadhaar === 'done';
-  const selfieDone = selfie === 'matched';
-  const canContinue = aadhaarDone && selfieDone && consent;
-  const initials = onboardingSample.kycName
+  const partner = usePartner();
+  const [aadhaar, setAadhaar] = useState<AadhaarStep>('idle');
+  const [aadhaarState, setAadhaarState] = useState('');
+  const [aadhaarError, setAadhaarError] = useState<string | null>(null);
+  const [selfie, setSelfie] = useState<SelfieStep>('idle');
+  const [selfieError, setSelfieError] = useState<string | null>(null);
+  // Given before, and not used up by a failed police check.
+  const consentSaved =
+    !!partner?.police_consent_at && partner.police_status !== 'failed';
+  const [consent, setConsent] = useState(consentSaved);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const aadhaarDone = partner?.aadhaar_status === 'passed';
+  const matched = partner?.selfie_status === 'passed';
+  const mismatch = partner?.selfie_status === 'failed';
+  const selfieBusy = selfie === 'camera' || selfie === 'checking';
+  const canContinue =
+    aadhaarDone && matched && consent && !selfieBusy && aadhaar === 'idle';
+  const initials = (partner?.kyc_name ?? '')
     .split(' ')
     .map(w => w[0])
     .join('')
     .slice(0, 2);
 
-  const openCamera = () => {
-    setSelfie(demoFlags.cameraDenied ? 'denied' : 'capturing');
-  };
-
-  const shutter = () => {
-    setSelfie('checking');
-    const n = attempts + 1;
-    setAttempts(n);
-    setTimeout(() => setSelfie(n === 1 ? 'mismatch' : 'matched'), 800);
-  };
-
-  const next = () => {
-    if (canContinue) {
-      navigation.navigate('Upi');
+  const openDigiLocker = async () => {
+    setAadhaar('working');
+    setAadhaarError(null);
+    try {
+      const start = await startAadhaar();
+      setAadhaarState(start.state);
+      if (!isStub(start.redirect_url)) {
+        await Linking.openURL(start.redirect_url);
+      }
+      setAadhaar('waiting');
+    } catch (e) {
+      setAadhaar('idle');
+      if (!(await openIfAlreadySent(e))) {
+        setAadhaarError(partnerErrorMessage(e, t, t('errors.generic')));
+      }
     }
   };
 
-  const ring =
-    selfie === 'matched'
-      ? colors.leaf
-      : selfie === 'mismatch'
-      ? colors.rose
-      : colors.border;
+  const backFromDigiLocker = async () => {
+    setAadhaar('working');
+    setAadhaarError(null);
+    try {
+      await completeAadhaar(aadhaarState, STUB_CODE);
+      setAadhaar('idle');
+    } catch (e) {
+      // No signal: the same visit can be finished again. Else start over.
+      const offline = isApiError(e) && e.code === 'NETWORK_ERROR';
+      setAadhaar(offline ? 'waiting' : 'idle');
+      if (!(await openIfAlreadySent(e))) {
+        setAadhaarError(
+          partnerErrorMessage(e, t, t('partner.identity.aadhaarFailed')),
+        );
+      }
+    }
+  };
+
+  const openCamera = async () => {
+    if (selfieBusy) {
+      return;
+    }
+    setSelfieError(null);
+    if (demoFlags.cameraDenied) {
+      setSelfie('denied');
+      return;
+    }
+    setSelfie('camera');
+    try {
+      const uri = await captureSelfie();
+      if (uri) {
+        setSelfie('checking');
+        await checkSelfie(uri);
+      }
+      setSelfie('idle');
+    } catch (e) {
+      if (e instanceof CameraDeniedError) {
+        setSelfie('denied');
+        return;
+      }
+      setSelfie('idle');
+      if (!(await openIfAlreadySent(e))) {
+        setSelfieError(
+          partnerErrorMessage(e, t, t('partner.identity.selfieError')),
+        );
+      }
+    }
+  };
+
+  const next = async () => {
+    if (!canContinue || saving) {
+      return;
+    }
+    setSaveError(null);
+    if (!consentSaved) {
+      setSaving(true);
+      try {
+        await givePoliceConsent();
+      } catch (e) {
+        if (!(await openIfAlreadySent(e))) {
+          setSaveError(
+            partnerErrorMessage(e, t, t('partner.identity.saveFailed')),
+          );
+        }
+        return;
+      } finally {
+        setSaving(false);
+      }
+    }
+    navigation.navigate('Upi');
+  };
+
+  const ring = matched ? colors.leaf : mismatch ? colors.rose : colors.border;
 
   return (
     <Screen
@@ -101,7 +197,9 @@ export default function IdentityScreen({
             variant="partner"
             title={t('partner.identity.next')}
             disabled={!canContinue}
+            loading={saving}
             onPress={next}
+            testID="identity-next"
           />
         </StickyFooter>
       }
@@ -134,21 +232,30 @@ export default function IdentityScreen({
             </AppText>
             {aadhaarDone ? (
               <AppText variant="bodyS" color={colors.textMuted}>
-                {localizeProper(onboardingSample.kycName, lang)} ·{' '}
-                {onboardingSample.aadhaarMasked}
+                {localizeProper(partner?.kyc_name ?? '', lang)} ·{' '}
+                {partner?.aadhaar_masked}
               </AppText>
             ) : null}
           </View>
         </View>
-        {aadhaar === 'idle' ? (
+        {aadhaar !== 'waiting' ? (
           <SecondaryButton
-            title={t('partner.identity.aadhaarCta')}
+            compact={aadhaarDone}
+            title={
+              aadhaarDone
+                ? t('partner.identity.aadhaarAgain')
+                : t('partner.identity.aadhaarCta')
+            }
             icon="verified"
-            onPress={() => setAadhaar('pending')}
+            disabled={aadhaar === 'working'}
+            onPress={openDigiLocker}
             testID="aadhaar-start"
           />
         ) : null}
-        {aadhaar === 'pending' ? (
+        {aadhaarError ? (
+          <Banner tone="danger" message={aadhaarError} testID="aadhaar-error" />
+        ) : null}
+        {aadhaar === 'waiting' ? (
           <>
             <Banner
               tone="info"
@@ -158,7 +265,7 @@ export default function IdentityScreen({
             />
             <SecondaryButton
               title={t('partner.identity.aadhaarReturn')}
-              onPress={() => setAadhaar('done')}
+              onPress={backFromDigiLocker}
               testID="aadhaar-return"
             />
           </>
@@ -173,7 +280,7 @@ export default function IdentityScreen({
             accessibilityLabel={t('partner.identity.selfieTitle')}
             testID="selfie-tile"
           >
-            {selfie === 'matched' || selfie === 'mismatch' ? (
+            {matched || mismatch ? (
               <AppText variant="bodyLBold">{initials}</AppText>
             ) : (
               <Icon name="photo" size={22} color={colors.textMuted} />
@@ -183,7 +290,7 @@ export default function IdentityScreen({
             <AppText variant="bodyLBold">
               {t('partner.identity.selfieTitle')}
             </AppText>
-            {selfie === 'matched' ? (
+            {matched && !selfieBusy ? (
               <AppText variant="bodySSemibold" color={colors.leafText}>
                 {t('partner.identity.selfieMatched')}
               </AppText>
@@ -194,38 +301,29 @@ export default function IdentityScreen({
               </AppText>
             ) : null}
           </View>
-          {selfie === 'matched' ? (
+          {matched ? (
             <SecondaryButton
               compact
+              disabled={selfieBusy}
               title={t('partner.identity.retake')}
               onPress={openCamera}
               testID="selfie-retake-matched"
             />
           ) : null}
         </View>
-        {selfie === 'idle' ? (
+        {!matched && !mismatch && selfie !== 'denied' ? (
           <SecondaryButton
             title={t('partner.identity.selfieCta')}
             icon="photo"
-            disabled={!aadhaarDone}
+            disabled={!aadhaarDone || selfieBusy}
             onPress={openCamera}
             testID="selfie-start"
           />
         ) : null}
-        {selfie === 'capturing' ? (
-          <>
-            <View style={styles.viewfinder} testID="selfie-viewfinder">
-              <Icon name="account" size={64} color={colors.textMuted} />
-            </View>
-            <PrimaryButton
-              variant="partner"
-              title={t('partner.identity.shutter')}
-              onPress={shutter}
-              testID="selfie-shutter"
-            />
-          </>
+        {selfieError ? (
+          <Banner tone="danger" message={selfieError} testID="selfie-error" />
         ) : null}
-        {selfie === 'mismatch' ? (
+        {mismatch && selfie !== 'denied' ? (
           <>
             <Banner
               tone="danger"
@@ -235,6 +333,7 @@ export default function IdentityScreen({
             <SecondaryButton
               title={t('partner.identity.retake')}
               icon="photo"
+              disabled={selfieBusy}
               onPress={openCamera}
               testID="selfie-retake"
             />
@@ -275,8 +374,12 @@ export default function IdentityScreen({
           checkbox
           title={t('partner.identity.policeCheck')}
           selected={consent}
-          onPress={() => setConsent(c => !c)}
+          // Once given it is recorded; it cannot be taken back here.
+          onPress={() => setConsent(c => consentSaved || !c)}
         />
+        {saveError ? (
+          <Banner tone="danger" message={saveError} testID="consent-error" />
+        ) : null}
       </View>
     </Screen>
   );
@@ -300,13 +403,6 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: 28,
     borderWidth: 3,
-    backgroundColor: colors.indigoSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  viewfinder: {
-    height: 220,
-    borderRadius: 14,
     backgroundColor: colors.indigoSoft,
     alignItems: 'center',
     justifyContent: 'center',

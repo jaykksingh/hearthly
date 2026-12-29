@@ -26,19 +26,14 @@ export function useCountdown(deadline: number | null): number {
   return left;
 }
 
-type Opts = {
-  /** Seconds until resend is allowed when the screen opens. */
-  initialResendS?: number;
-  /** Called once a full 6-digit code is submitted. Any 6 digits are accepted. */
-  onVerified: () => void;
-};
-
 /**
- * Local state for an OTP step, shared by the customer OTP screen and the
- * partner phone+OTP screen: the code, SMS-autofill detection and the 30 s
- * resend timer. There is no backend: any 6 digits verify.
+ * Local state for an OTP step: the code, SMS-autofill detection and the resend
+ * timer. useOtpSignIn adds the API calls.
  */
-export function useOtpEntry({ initialResendS, onVerified }: Opts) {
+export function useOtpEntry(
+  /** Seconds until resend is allowed when the screen opens. */
+  initialResendS?: number,
+) {
   const [code, setCodeState] = useState('');
   const [autofilled, setAutofilled] = useState(false);
   const [resendDeadline, setResendDeadline] = useState<number | null>(
@@ -53,17 +48,6 @@ export function useOtpEntry({ initialResendS, onVerified }: Opts) {
     prevLen.current = next.length;
     setCodeState(next);
   }, []);
-
-  const verify = useCallback(
-    (c: string = code) => {
-      if (c.length !== 6) {
-        return false;
-      }
-      onVerified();
-      return true;
-    },
-    [code, onVerified],
-  );
 
   /**
    * After a code was sent (or re-sent): restarts the timer (the API says how
@@ -80,7 +64,6 @@ export function useOtpEntry({ initialResendS, onVerified }: Opts) {
     code,
     setCode,
     autofilled,
-    verify,
     send,
     resendLeft,
     canResend: resendLeft === 0,

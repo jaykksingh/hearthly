@@ -29,6 +29,7 @@ import { enrolMfa, mfaStatus, verifyMfa } from './mfa.js';
 import { SessionEvents } from './sessionEvents.js';
 import { signIn } from './signIn.js';
 import { registerInviteRoutes, registerStaffRoutes, twoStepPolicy } from './staff.js';
+import { registerVerificationRoutes } from './verification.js';
 
 export interface AdminDeps extends SessionPolicy, PasswordPolicy {
   store: Store;
@@ -287,6 +288,9 @@ export function adminRouter(deps: AdminDeps): Router {
 
   // Invites and role changes (ADM-STF-02/03).
   registerStaffRoutes(router, deps, events);
+
+  // The verification queue (ADM-VER).
+  registerVerificationRoutes(router, deps);
 
   /**
    * GET /admin/audit-logs?actor_id=&action=&target_type=&target_id=&from=&to=&page=&page_size=

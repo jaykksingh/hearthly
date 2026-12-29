@@ -23,6 +23,11 @@ export const AuditAction = {
   staffInviteAccepted: 'admin.staff.invite_accepted',
   staffRoleChanged: 'admin.staff.role_changed',
   staffTwoStepDeadlineChanged: 'admin.staff.two_step_deadline_changed',
+  verificationApproved: 'admin.verification.approved',
+  verificationRejected: 'admin.verification.rejected',
+  verificationDocumentRequested: 'admin.verification.document_requested',
+  verificationPoliceChased: 'admin.verification.police_chased',
+  verificationChecksUpdated: 'admin.verification.checks_updated',
 } as const;
 
 /** A well-formed IPv4 or IPv6 address (what the audit_logs.ip `inet` column accepts), or null. */
@@ -101,10 +106,19 @@ export async function writeAudit(
   req: Request,
   entry: Omit<AuditEntry, 'ip'> & { actor_id: string },
 ): Promise<void> {
+  await deps.store.insertAudit(auditEntry(deps, req, entry));
+}
+
+/** The entry with the client's details, for store calls that write it in their transaction. */
+export function auditEntry(
+  deps: { forwardingSecret?: string },
+  req: Request,
+  entry: Omit<AuditEntry, 'ip'> & { actor_id: string },
+): AuditEntry & { actor_id: string } {
   const { ip, user_agent } = clientOf(req, deps.forwardingSecret);
-  await deps.store.insertAudit({
+  return {
     ...entry,
     ip,
     metadata: { ...entry.metadata, user_agent, request_id: req.id },
-  });
+  };
 }

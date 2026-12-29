@@ -12,7 +12,8 @@ import type { Store } from '../../data/types.js';
 import type { Logger } from '../../http/logger.js';
 import { sendData, sendNoContent } from '../../http/respond.js';
 import { parse } from '../../http/validate.js';
-import { parsePhone, requestOtp, verifyOtp } from './otp.js';
+import { partnerView } from '../partner/view.js';
+import { parsePhone, partnerOf, requestOtp, verifyOtp } from './otp.js';
 
 export interface AuthRouteDeps {
   store: Store;
@@ -26,9 +27,8 @@ const refreshBody = z.object({ refresh_token: z.string().min(1).max(2048) });
 
 const otpBody = z.object({
   phone: z.unknown().optional(),
-  // Partner sign-up arrives with the partner onboarding endpoints (PAR-ONB).
   role: z
-    .enum(['customer'], { error: 'Only customer sign-up is available for now.' })
+    .enum(['customer', 'partner'], { error: 'Choose customer or partner.' })
     .default('customer'),
   whatsapp_opt_in: z.boolean().default(false),
   referral_code: z
@@ -59,7 +59,7 @@ export function authRouter(deps: AuthRouteDeps): Router {
   const policy = { now: deps.now, sessionMaxMs: Number.POSITIVE_INFINITY };
   const signedIn = authenticate({ ...deps, ...policy });
 
-  /** POST /auth/otp { phone, whatsapp_opt_in?, referral_code? } -> { resend_after_s }. */
+  /** POST /auth/otp { phone, role?, whatsapp_opt_in?, referral_code? } -> { resend_after_s }. */
   router.post('/otp', async (req, res) => {
     const body = parse(otpBody, req.body ?? {});
     const phone = parsePhone(body.phone);
@@ -67,6 +67,7 @@ export function authRouter(deps: AuthRouteDeps): Router {
       res,
       await requestOtp(deps, req, {
         phone,
+        role: body.role,
         whatsapp_opt_in: body.whatsapp_opt_in,
         referral_code: body.referral_code,
         preferred_language: body.preferred_language ?? null,
@@ -74,7 +75,7 @@ export function authRouter(deps: AuthRouteDeps): Router {
     );
   });
 
-  /** POST /auth/otp/verify { phone, code } -> { session, user, profile, is_new_user, next_step }. */
+  /** POST /auth/otp/verify { phone, code } -> { session, user, profile, partner?, is_new_user, next_step }. */
   router.post('/otp/verify', async (req, res) => {
     const raw = (req.body ?? {}) as { phone?: unknown };
     const phone = parsePhone(raw.phone);
@@ -108,15 +109,17 @@ export function authRouter(deps: AuthRouteDeps): Router {
     sendNoContent(res);
   });
 
-  /** GET /auth/me -> { id, phone, email, profile, staff_role? }. */
+  /** GET /auth/me -> { id, phone, email, profile, partner?, staff_role? }. */
   router.get('/me', signedIn, async (req, res) => {
     const me = authOf(req);
     const staff = me.profile.role === 'admin' ? await store.getStaffMember(me.userId) : null;
+    const partner = await partnerOf(store, me.profile);
     sendData(res, {
       id: me.userId,
       phone: me.profile.phone,
       email: me.profile.email,
       profile: me.profile,
+      ...(partner ? { partner: partnerView(partner) } : {}),
       ...(staff ? { staff_role: staff.staff_role } : {}),
     });
   });

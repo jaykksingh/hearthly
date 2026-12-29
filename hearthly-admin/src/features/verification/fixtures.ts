@@ -1,6 +1,6 @@
 import type { VerificationDetail, VerificationListItem } from "./types";
 
-/** Static dummy data for the verification queue (reference time: DEMO_NOW in lib/demo-user.ts). */
+/** Sample workers for the tests; the console reads the API. */
 export const verificationQueue: VerificationListItem[] = [
   {
     user_id: "00000000-0000-4000-8000-000000000001",

@@ -4,6 +4,8 @@
  * hearthly-api path after /api/v1). Unknown routes answer 404 in the
  * contract's error shape. Returns the mock, whose calls hold parsed bodies.
  */
+import type { PartnerProfile, Profile } from '@/types';
+
 export type MockRequest = {
   body: any;
   headers: Record<string, string>;
@@ -69,7 +71,7 @@ export function callsTo(
 }
 
 /** A profile as the API returns it. */
-export const profile = (over: Record<string, unknown> = {}) => ({
+export const profile = (over: Partial<Profile> = {}): Profile => ({
   id: 'cust-1',
   phone: '+919876543210',
   email: null,
@@ -77,6 +79,36 @@ export const profile = (over: Record<string, unknown> = {}) => ({
   avatar_url: null,
   role: 'customer',
   preferred_language: 'en',
+  created_at: '2026-11-17T10:00:00.000Z',
+  updated_at: '2026-11-17T10:00:00.000Z',
+  ...over,
+});
+
+/** A worker's application as the API returns it (a new draft). */
+export const partner = (
+  over: Partial<PartnerProfile> = {},
+): PartnerProfile => ({
+  user_id: 'partner-9',
+  trade: null,
+  experience_years: null,
+  work_area: null,
+  referral_code: null,
+  kyc_name: null,
+  aadhaar_masked: null,
+  aadhaar_status: 'not_started',
+  selfie_status: 'not_started',
+  police_consent_at: null,
+  police_status: 'not_started',
+  skill_test_status: 'not_started',
+  upi_id: null,
+  upi_name: null,
+  upi_status: 'not_started',
+  status: 'draft',
+  review_reason: null,
+  helper_only: false,
+  online: false,
+  submitted_at: null,
+  approved_at: null,
   created_at: '2026-11-17T10:00:00.000Z',
   updated_at: '2026-11-17T10:00:00.000Z',
   ...over,

@@ -186,6 +186,81 @@ export interface CustomerOnboarding {
   referral_code: string | null;
 }
 
+// ---- Partner onboarding and verification (API-AUTH-05/06/07, ADM-VER) -------------------------
+
+export const TRADES = [
+  'house_help',
+  'cook',
+  'electrician',
+  'plumber',
+  'carpenter',
+  'painter',
+  'mason',
+  'helper',
+  'party_helper',
+] as const;
+export type Trade = (typeof TRADES)[number];
+export type PartnerStatus = 'draft' | 'under_review' | 'approved' | 'not_approved';
+export const CHECK_STATUSES = ['not_started', 'pending', 'passed', 'failed'] as const;
+export type CheckStatus = (typeof CHECK_STATUSES)[number];
+export const QUEUE_STATUSES = [
+  'new',
+  'police_pending',
+  'name_mismatch',
+  'skill_test_due',
+  'ready_to_approve',
+] as const;
+export type QueueStatus = (typeof QUEUE_STATUSES)[number];
+
+/** A partner_profiles row, without the DigiLocker request state (it never leaves the store). */
+export interface PartnerRow {
+  user_id: string;
+  trade: Trade | null;
+  experience_years: number | null;
+  work_area: string | null;
+  referral_code: string | null;
+  kyc_name: string | null;
+  aadhaar_last4: string | null;
+  aadhaar_reference: string | null;
+  aadhaar_status: CheckStatus;
+  selfie_path: string | null;
+  selfie_status: CheckStatus;
+  police_consent_at: string | null;
+  police_status: CheckStatus;
+  skill_test_status: CheckStatus;
+  upi_id: string | null;
+  upi_name: string | null;
+  upi_status: CheckStatus;
+  status: PartnerStatus;
+  review_reason: string | null;
+  helper_only: boolean;
+  online: boolean;
+  submitted_at: string | null;
+  approved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** The worker may change their application only in these states. */
+export const PARTNER_EDITABLE: readonly PartnerStatus[] = ['draft', 'not_approved'];
+
+export interface VerificationSubject {
+  partner: PartnerRow;
+  full_name: string | null;
+  phone: string | null;
+  phone_verified: boolean;
+  queue_status: QueueStatus;
+}
+
+export type PartnerReview =
+  | { action: 'approve' }
+  | { action: 'reject'; reason: string }
+  | { action: 'checks'; police?: CheckStatus; skill_test?: CheckStatus }
+  /** Changes nothing: a document was requested, the police check was chased. */
+  | { action: 'record' };
+
+export type PartnerReviewOutcome = 'ok' | 'not_found' | 'not_under_review' | 'police_not_passed';
+
 // ---- Staff invites (ADM-STF-02) ---------------------------------------------------------------
 
 export interface StaffInvite {
@@ -246,6 +321,8 @@ export const RATE_LIMITS = {
   otpFailures: { limit: 60, windowSeconds: 900 },
   /** Public invite pages (the token is 256 random bits; this only stops floods). */
   inviteChecks: { limit: 60, windowSeconds: 900 },
+  /** Per partner and kind of check (DigiLocker, selfie, UPI): each one is a paid vendor call. */
+  kycChecks: { limit: 20, windowSeconds: 3600 },
 } as const;
 
 /**
@@ -337,6 +414,48 @@ export interface Store {
     profile: CustomerOnboarding,
     address: AddressInput,
   ): Promise<{ profile: Profile; address: Address } | null>;
+
+  // ---- Partner onboarding ---------------------------------------------------------------
+  getPartner(userId: string): Promise<PartnerRow | null>;
+  /** Whether anyone has ever signed in with this number (otp_attempts.verified_at). */
+  phoneVerified(digits: string): Promise<boolean>;
+  /** Customer <-> partner for an account nobody has signed in to yet. False: it was used. */
+  switchUnusedRole(userId: string, role: 'customer' | 'partner'): Promise<boolean>;
+  /** Changes the application while it is editable (PARTNER_EDITABLE); null when it is not. */
+  updatePartner(
+    userId: string,
+    patch: Partial<Omit<PartnerRow, 'user_id' | 'created_at' | 'updated_at'>>,
+  ): Promise<PartnerRow | null>;
+  /** Remembers the DigiLocker request (replaces an earlier one). False: not editable. */
+  startAadhaar(userId: string, state: string, expiresAt: Date): Promise<boolean>;
+  /** Uses up the DigiLocker request: true once, for the right person, before it expires. */
+  consumeAadhaarState(userId: string, state: string, now: Date): Promise<boolean>;
+  /** Sets the profile name from the ID document when the person has none yet. */
+  setNameIfMissing(userId: string, fullName: string): Promise<void>;
+  /** Null unless the partner is approved. */
+  setPartnerOnline(userId: string, online: boolean): Promise<PartnerRow | null>;
+  /** Private storage for KYC selfies. Paths start with the owner's user id. */
+  saveSelfie(path: string, photo: Buffer, contentType: string): Promise<void>;
+  selfieExists(path: string): Promise<boolean>;
+  /** Deletes the person's selfies except `keepPath`. */
+  deleteOtherSelfies(userId: string, keepPath: string): Promise<void>;
+
+  // ---- Verification queue ---------------------------------------------------------------
+  /** Applications under review, oldest first. */
+  listVerification(query: {
+    status?: QueueStatus;
+    q?: string;
+    page: number;
+    page_size: number;
+  }): Promise<{ items: VerificationSubject[]; total: number }>;
+  /** Null when the person is not a partner or has not submitted an application. */
+  getVerification(userId: string): Promise<VerificationSubject | null>;
+  /** A staff action and its audit entry, in one transaction. */
+  reviewPartner(
+    userId: string,
+    review: PartnerReview,
+    audit: AuditEntry & { actor_id: string },
+  ): Promise<PartnerReviewOutcome>;
 
   // ---- Settings (business rules; written through the API only) --------------------------
   getSetting(key: string): Promise<Setting | null>;

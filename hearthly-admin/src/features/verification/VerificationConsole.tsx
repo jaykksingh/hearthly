@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/icons";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
@@ -13,16 +13,24 @@ import {
 } from "@/components/ui/FilterBar";
 import { Panel } from "@/components/ui/Panel";
 import { Pill } from "@/components/ui/Pill";
+import { SkeletonRows } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Users } from "lucide-react";
-import { DEMO_NOW } from "@/lib/demo-user";
 import { formatDate, formatWaiting, initials, maskPhone } from "@/lib/format";
-import { verificationDetails, verificationQueue } from "./data";
+import {
+  apiErrorMessage,
+  useApproveWorkerMutation,
+  useChasePoliceMutation,
+  useGetVerificationQuery,
+  useListVerificationQuery,
+  useRejectWorkerMutation,
+  useRequestDocumentMutation,
+  useUpdateChecksMutation,
+} from "@/store/api";
 import { DocumentDialog, RejectDialog, documentOptions } from "./Dialogs";
 import {
   buildCheckRows,
   checkStatusPill,
-  deriveQueueStatus,
   queueStatusOptions,
   queueStatusPill,
   tradeLabel,
@@ -38,64 +46,102 @@ import type {
 
 const PAGE_SIZE = 20;
 
-type Dialog = null | "reject" | "document";
+/** The worker is fixed when the dialog opens, so a list refresh cannot change who it is for. */
+interface OpenDialog {
+  kind: "reject" | "document";
+  id: string;
+  name: string;
+}
+type Dialog = OpenDialog | null;
+type Notice = { tone: "success" | "danger"; text: string };
 
-/** ADM-VER-01..04: queue, checks panel and actions, on static dummy data. */
+/** The value once it has stopped changing (one request per search, not per key). */
+function useDebounced(value: string, ms: number) {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(id);
+  }, [value, ms]);
+  return settled;
+}
+
+/**
+ * ADM-VER-01..04: the queue (GET /admin/verification, searched and paged by the API), the
+ * checks panel and the actions. Decisions drop the worker from the list at once and come
+ * back if the API refuses.
+ */
 export function VerificationConsole() {
-  const [rows, setRows] = useState<VerificationListItem[]>(verificationQueue);
-  const [details, setDetails] =
-    useState<Record<string, VerificationDetail>>(verificationDetails);
   const [status, setStatus] = useState<QueueStatus | "">("");
   const [search, setSearch] = useState("");
-  const q = search.trim().toLowerCase();
+  const q = useDebounced(search.trim(), 300);
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
-  const filteredRows = rows.filter(
-    (r) =>
-      (!status || r.queue_status === status) &&
-      (!q || r.full_name.toLowerCase().includes(q) || r.phone.includes(q)),
-  );
-  const total = filteredRows.length;
+  const list = useListVerificationQuery({
+    status,
+    q,
+    page,
+    page_size: PAGE_SIZE,
+  });
+  const items = list.data?.items ?? [];
+  const total = list.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const items = filteredRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  // The last worker on the last page was decided: show the page before it.
+  if (list.isSuccess && !list.isFetching && page > pages) setPage(pages);
+
   const activeId =
     selectedId && items.some((i) => i.user_id === selectedId)
       ? selectedId
       : (items[0]?.user_id ?? null);
   const active = items.find((i) => i.user_id === activeId);
-  const detail = activeId ? details[activeId] : undefined;
+  const detailQuery = useGetVerificationQuery(activeId ?? "", {
+    skip: !activeId,
+    // Someone else may have changed it since it was last opened.
+    refetchOnMountOrArgChange: true,
+  });
+  // `currentData`: never the previous worker's checks while the next one loads.
+  const detail = detailQuery.currentData;
 
-  const removeFromList = (id: string) =>
-    setRows((rs) => rs.filter((r) => r.user_id !== id));
+  const [approveWorker, approving] = useApproveWorkerMutation();
+  const [rejectWorker, rejecting] = useRejectWorkerMutation();
+  const [askDocument, asking] = useRequestDocumentMutation();
+  const [chase, chasing] = useChasePoliceMutation();
+  const [updateChecks, updating] = useUpdateChecksMutation();
+  const busy = approving.isLoading || chasing.isLoading || updating.isLoading;
+
+  /** Runs an action and says how it went. False when the API refused. */
+  async function run(action: Promise<unknown>, done: string) {
+    setNotice(null);
+    try {
+      await action;
+      setNotice({ tone: "success", text: done });
+      return true;
+    } catch (e) {
+      setNotice({ tone: "danger", text: apiErrorMessage(e) });
+      // Often a colleague was faster: show the current state.
+      void list.refetch();
+      if (activeId) void detailQuery.refetch();
+      return false;
+    }
+  }
 
   function approve(d: VerificationDetail) {
-    removeFromList(d.partner.user_id);
     const name = d.partner.full_name;
-    setNotice(
+    void run(
+      approveWorker(d.partner.user_id).unwrap(),
       d.checks.skill_test === "passed"
         ? `${name} approved.`
         : `${name} approved for helper jobs only until the skill test passes.`,
     );
   }
 
-  function reject(d: VerificationDetail) {
-    setDialog(null);
-    removeFromList(d.partner.user_id);
-    setNotice(`${d.partner.full_name} rejected. The reason was sent by SMS.`);
-  }
-
-  function requestDocument(d: VerificationDetail, document: DocumentKind) {
-    setDialog(null);
-    setNotice(
-      `Asked ${d.partner.full_name} for: ${documentOptions.find((o) => o.value === document)?.label ?? document}.`,
-    );
-  }
-
   function chasePolice(d: VerificationDetail) {
-    setNotice(`Police verification chased for ${d.partner.full_name}.`);
+    void run(
+      chase(d.partner.user_id).unwrap(),
+      `Police verification chased for ${d.partner.full_name}.`,
+    );
   }
 
   function setCheck(
@@ -103,36 +149,52 @@ export function VerificationConsole() {
     key: "police" | "skill_test",
     value: CheckStatus,
   ) {
-    const id = d.partner.user_id;
-    const next = { ...d.checks, [key]: value };
-    setDetails((all) => ({
-      ...all,
-      [id]: {
-        ...d,
-        checks: next,
-        can_approve: next.police === "passed",
-        approve_blocked_reason:
-          next.police === "passed"
-            ? undefined
-            : "waiting for police verification",
-      },
-    }));
-    setRows((rs) =>
-      rs.map((r) =>
-        r.user_id === id
-          ? {
-              ...r,
-              checks: next,
-              queue_status: deriveQueueStatus({
-                upi_status: next.upi_name,
-                police_status: next.police,
-                skill_test_status: next.skill_test,
-              }),
-            }
-          : r,
-      ),
+    void run(
+      updateChecks({
+        id: d.partner.user_id,
+        checks: { [key]: value },
+      }).unwrap(),
+      "Check updated.",
     );
-    setNotice("Check updated.");
+  }
+
+  // The dialogs keep what was typed and show the error themselves.
+  const openDialog = (kind: "reject" | "document", d: VerificationDetail) => {
+    rejecting.reset();
+    asking.reset();
+    setNotice(null);
+    setDialog({ kind, id: d.partner.user_id, name: d.partner.full_name });
+  };
+
+  async function reject({ id, name }: OpenDialog, reason: string) {
+    try {
+      await rejectWorker({ id, reason }).unwrap();
+    } catch {
+      return;
+    }
+    setDialog(null);
+    setNotice({
+      tone: "success",
+      text: `${name} rejected. The reason is sent by SMS and shown in the app.`,
+    });
+  }
+
+  async function requestDocument(
+    { id, name }: OpenDialog,
+    document: DocumentKind,
+    note?: string,
+  ) {
+    try {
+      await askDocument({ id, document, note }).unwrap();
+    } catch {
+      return;
+    }
+    setDialog(null);
+    const label = documentOptions.find((o) => o.value === document)?.label;
+    setNotice({
+      tone: "success",
+      text: `Asked ${name} for: ${label ?? document}.`,
+    });
   }
 
   const columns: Column<VerificationListItem>[] = [
@@ -165,7 +227,7 @@ export function VerificationConsole() {
       key: "waiting",
       header: "Waiting",
       numeric: true,
-      cell: (r) => formatWaiting(r.waiting_since, new Date(DEMO_NOW)),
+      cell: (r) => formatWaiting(r.waiting_since, new Date()),
     },
   ];
 
@@ -195,7 +257,7 @@ export function VerificationConsole() {
         />
       </FilterBar>
 
-      {notice && <Banner tone="success">{notice}</Banner>}
+      {notice && <Banner tone={notice.tone}>{notice.text}</Banner>}
 
       <div className="flex flex-wrap items-start gap-4">
         <DataTable
@@ -210,6 +272,13 @@ export function VerificationConsole() {
             setNotice(null);
           }}
           rowLabel={(r) => `Open ${r.full_name}`}
+          loading={list.isLoading || (list.isFetching && items.length === 0)}
+          error={
+            list.isError && !list.isFetching
+              ? apiErrorMessage(list.error)
+              : null
+          }
+          onRetry={() => void list.refetch()}
           emptyIcon={Users}
           emptyMessage={
             filtered
@@ -243,27 +312,39 @@ export function VerificationConsole() {
           <DetailBody
             hasActive={!!activeId}
             detail={detail}
+            error={
+              !detail && detailQuery.isError
+                ? apiErrorMessage(detailQuery.error)
+                : null
+            }
+            onRetry={() => void detailQuery.refetch()}
+            busy={busy}
+            approving={approving.isLoading}
             onApprove={approve}
             onChase={chasePolice}
-            onReject={() => setDialog("reject")}
-            onDocument={() => setDialog("document")}
+            onReject={(d) => openDialog("reject", d)}
+            onDocument={(d) => openDialog("document", d)}
             onSetCheck={setCheck}
           />
         </Panel>
       </div>
 
-      {dialog === "reject" && detail && (
+      {dialog?.kind === "reject" && (
         <RejectDialog
-          name={detail.partner.full_name}
+          name={dialog.name}
+          pending={rejecting.isLoading}
+          error={rejecting.error ? apiErrorMessage(rejecting.error) : null}
           onCancel={() => setDialog(null)}
-          onConfirm={() => reject(detail)}
+          onConfirm={(reason) => void reject(dialog, reason)}
         />
       )}
-      {dialog === "document" && detail && (
+      {dialog?.kind === "document" && (
         <DocumentDialog
-          name={detail.partner.full_name}
+          name={dialog.name}
+          pending={asking.isLoading}
+          error={asking.error ? apiErrorMessage(asking.error) : null}
           onCancel={() => setDialog(null)}
-          onConfirm={(doc) => requestDocument(detail, doc)}
+          onConfirm={(doc, note) => void requestDocument(dialog, doc, note)}
         />
       )}
     </div>
@@ -342,6 +423,10 @@ function Pager({
 function DetailBody({
   hasActive,
   detail,
+  error,
+  onRetry,
+  busy,
+  approving,
   onApprove,
   onChase,
   onReject,
@@ -350,21 +435,36 @@ function DetailBody({
 }: {
   hasActive: boolean;
   detail?: VerificationDetail;
+  error: string | null;
+  onRetry: () => void;
+  /** An action is running: the others wait for it. */
+  busy: boolean;
+  approving: boolean;
   onApprove: (d: VerificationDetail) => void;
   onChase: (d: VerificationDetail) => void;
-  onReject: () => void;
-  onDocument: () => void;
+  onReject: (d: VerificationDetail) => void;
+  onDocument: (d: VerificationDetail) => void;
   onSetCheck: (
     d: VerificationDetail,
     key: "police" | "skill_test",
     value: CheckStatus,
   ) => void;
 }) {
-  if (!hasActive || !detail) {
+  if (!hasActive) {
     return (
       <EmptyState icon={Users} message="Select a worker to see their checks." />
     );
   }
+  if (error) {
+    return (
+      <div className="p-4">
+        <Banner tone="danger" onRetry={onRetry}>
+          {error}
+        </Banner>
+      </div>
+    );
+  }
+  if (!detail) return <SkeletonRows />;
 
   const { partner: p, checks } = detail;
   const rows = buildCheckRows(detail);
@@ -423,6 +523,7 @@ function DetailBody({
                         <select
                           aria-label={`Set ${r.label} status`}
                           value={r.status}
+                          disabled={busy}
                           onChange={(e) =>
                             onSetCheck(
                               detail,
@@ -465,19 +566,35 @@ function DetailBody({
         <Button
           size="main"
           variant="primary"
-          disabled={!detail.can_approve}
+          disabled={!detail.can_approve || busy}
+          loading={approving}
           onClick={() => onApprove(detail)}
         >
           {detail.can_approve ? "Approve" : `Approve (${blocked})`}
         </Button>
-        <Button size="main" variant="secondary" onClick={() => onChase(detail)}>
+        <Button
+          size="main"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => onChase(detail)}
+        >
           <Icon name="call" size="rowS" />
           Chase police verification
         </Button>
-        <Button size="main" variant="secondary" onClick={onDocument}>
+        <Button
+          size="main"
+          variant="secondary"
+          disabled={busy}
+          onClick={() => onDocument(detail)}
+        >
           Ask for a document
         </Button>
-        <Button size="main" variant="destructive" onClick={onReject}>
+        <Button
+          size="main"
+          variant="destructive"
+          disabled={busy}
+          onClick={() => onReject(detail)}
+        >
           Reject
         </Button>
       </div>

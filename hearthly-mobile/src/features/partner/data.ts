@@ -92,7 +92,7 @@ export const partnerProfileView: PartnerProfileView = {
   documents: partnerDocuments,
 };
 
-/** What the onboarding review screen shows in each state. */
+/** Samples of the review screen for the Demo switcher. */
 export const reviewSamples: Record<
   ReviewStatus,
   Pick<
@@ -125,13 +125,6 @@ export const reviewSamples: Record<
     helper_only: false,
     review_reason: 'Police verification could not be completed.',
   },
-};
-
-/** Sample the onboarding flow fills in (name shown after the Aadhaar step). */
-export const onboardingSample = {
-  kycName: 'Ramesh Kumar',
-  aadhaarMasked: 'XXXX XXXX 4821',
-  upiName: 'Ramesh Kumar',
 };
 
 // ---- Jobs -------------------------------------------------------------------

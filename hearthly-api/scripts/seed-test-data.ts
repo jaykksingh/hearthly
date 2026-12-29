@@ -1,6 +1,7 @@
 /**
  * Test data for a shared testing database (hearthly-staging): staff in every role, customers
- * with finished and half-finished onboarding, a partner account, open and expired invites,
+ * with finished and half-finished onboarding, partners (one still signing up, five waiting for
+ * verification), open and expired invites,
  * and a week of audit history. Safe to run again: existing people are kept, missing ones are
  * added.
  *
@@ -15,7 +16,7 @@
 import { randomBytes, createHash } from 'node:crypto';
 import { pepperPassword } from '../src/auth/passwords.js';
 import { env } from '../src/config/env.js';
-import type { AddressInput, StaffRole } from '../src/data/types.js';
+import type { AddressInput, PartnerRow, StaffRole } from '../src/data/types.js';
 import { SupabaseStore } from '../src/data/supabaseStore.js';
 import { createServiceClient } from '../src/lib/supabase.js';
 
@@ -120,8 +121,64 @@ const CUSTOMERS: Customer[] = [
   { phone: '+917000000008', full_name: null, language: 'en' },
 ];
 
-/** A partner account: phone sign-in on the customer app refuses it (partner_account). */
+/** One partner still filling in the application (status draft). */
 const PARTNER = { phone: '+917000000009', full_name: 'Ramesh Kumar' };
+
+/** Applications waiting in the verification queue, one per queue status. */
+const APPLICATIONS: {
+  phone: string;
+  full_name: string;
+  hours_ago: number;
+  fields: Partial<PartnerRow>;
+}[] = [
+  {
+    phone: '+917000000010',
+    full_name: 'Sunita Devi',
+    hours_ago: 3,
+    fields: { trade: 'house_help', experience_years: 3, work_area: 'Sector 62, Noida' },
+  },
+  {
+    phone: '+917000000011',
+    full_name: 'Mohd. Arif',
+    hours_ago: 50,
+    fields: { trade: 'carpenter', experience_years: 10, work_area: 'Greater Noida West' },
+  },
+  {
+    phone: '+917000000012',
+    full_name: 'Suresh Yadav',
+    hours_ago: 72,
+    fields: {
+      trade: 'mason',
+      experience_years: 5,
+      work_area: 'Sector 15, Faridabad',
+      upi_name: 'Kamla Yadav',
+      upi_status: 'failed',
+    },
+  },
+  {
+    phone: '+917000000013',
+    full_name: 'Deepak Singh',
+    hours_ago: 96,
+    fields: {
+      trade: 'electrician',
+      experience_years: 5,
+      work_area: 'Sector 50, Noida',
+      police_status: 'passed',
+    },
+  },
+  {
+    phone: '+917000000014',
+    full_name: 'Pooja Kumari',
+    hours_ago: 120,
+    fields: {
+      trade: 'cook',
+      experience_years: 3,
+      work_area: 'Sector 54, Gurugram',
+      police_status: 'passed',
+      skill_test_status: 'passed',
+    },
+  },
+];
 
 const OPEN_INVITES: { email: string; staff_role: StaffRole; expired?: boolean }[] = [
   { email: 'ops.deepak@hearthly.test', staff_role: 'ops' },
@@ -251,6 +308,34 @@ async function main() {
   }
   const partner = await phoneUser(PARTNER.phone, { role: 'partner', full_name: PARTNER.full_name });
   if (partner.isNew) created.push(`partner ${PARTNER.phone} ${PARTNER.full_name}`);
+
+  for (const a of APPLICATIONS) {
+    const u = await phoneUser(a.phone, { role: 'partner', full_name: a.full_name });
+    // Only fills in an untouched draft, so a decision made while testing stays.
+    const { data: filled, error } = await db
+      .from('partner_profiles')
+      .update({
+        kyc_name: a.full_name,
+        aadhaar_last4: '4821',
+        aadhaar_reference: 'seed',
+        aadhaar_status: 'passed',
+        selfie_status: 'passed',
+        police_consent_at: hoursAgo(a.hours_ago),
+        police_status: 'pending',
+        upi_id: `${a.full_name.split(/\W/)[0].toLowerCase()}@okbank`,
+        upi_name: a.full_name,
+        upi_status: 'passed',
+        status: 'under_review',
+        submitted_at: hoursAgo(a.hours_ago),
+        ...a.fields,
+      })
+      .eq('user_id', u.id)
+      .eq('status', 'draft')
+      .is('submitted_at', null)
+      .select('user_id');
+    if (error) throw new Error(`partner_profiles: ${error.message}`);
+    if (filled.length) created.push(`application ${a.phone} ${a.full_name}`);
+  }
 
   // ---- invites (the links are never sent: the token is random and thrown away)
   for (const inv of OPEN_INVITES) {

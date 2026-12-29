@@ -1,6 +1,12 @@
 import { apiRequest } from '@/services/api';
 import { toE164 } from '@/shared/format';
-import type { Address, AddressInput, Language, Profile } from '@/types';
+import type {
+  Address,
+  AddressInput,
+  Language,
+  PartnerProfile,
+  Profile,
+} from '@/types';
 import { authedRequest, type SignedIn } from './session';
 
 /** POST /auth/otp/verify (API_CONTRACT_M1). */
@@ -16,13 +22,21 @@ export type OtpVerified = SignedIn & {
 /** Sends a code to a 10-digit Indian mobile (CUS-AUTH-02). */
 export function requestOtp(
   digits: string,
-  opts: { whatsappOptIn: boolean; language?: Language },
+  opts: {
+    whatsappOptIn: boolean;
+    language?: Language;
+    /** Which side of the app is asking (default customer). */
+    role?: 'customer' | 'partner';
+    referralCode?: string;
+  },
 ) {
   return apiRequest<{ resend_after_s: number }>('/auth/otp', {
     method: 'POST',
     body: {
       phone: toE164(digits),
       whatsapp_opt_in: opts.whatsappOptIn,
+      ...(opts.role ? { role: opts.role } : {}),
+      ...(opts.referralCode ? { referral_code: opts.referralCode } : {}),
       // Applied only when the number is new (the account's language).
       ...(opts.language ? { preferred_language: opts.language } : {}),
     },
@@ -37,13 +51,14 @@ export function verifyOtp(digits: string, code: string) {
   });
 }
 
-/** GET /auth/me: the signed-in person's profile. */
+/** GET /auth/me: the signed-in person's profile (and application, for partners). */
 export function fetchMe() {
   return authedRequest<{
     id: string;
     phone: string | null;
     email: string | null;
     profile: Profile;
+    partner?: PartnerProfile;
   }>('/auth/me');
 }
 

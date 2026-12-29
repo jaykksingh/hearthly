@@ -4,6 +4,12 @@ import {
   INVITE_TTL_HOURS,
   LOCKOUT,
   OTP,
+  PARTNER_EDITABLE,
+  type PartnerReview,
+  type PartnerReviewOutcome,
+  type PartnerRow,
+  type QueueStatus,
+  type VerificationSubject,
   type Address,
   type AddressInput,
   type AuditListItem,
@@ -504,6 +510,206 @@ export class MemoryStore implements Store {
     }
     this.addresses.set(userId, list);
     return { profile: { ...profile }, address: { ...saved } };
+  }
+
+  // ---- Partners (mirrors 20261229000100_partner_profiles) --------------------------------
+  readonly partners = new Map<string, PartnerRow>();
+  readonly aadhaarStates = new Map<string, { state: string; expires_at: number }>();
+  /** Private bucket kyc-selfies, by path. */
+  readonly selfies = new Map<string, { photo: Buffer; contentType: string }>();
+  /** Wired by the harness: auth.users.last_sign_in_at. */
+  everSignedIn: (userId: string) => boolean = () => false;
+
+  addPartner(userId: string, patch: Partial<PartnerRow> = {}): PartnerRow {
+    const ts = this.now().toISOString();
+    const row: PartnerRow = {
+      user_id: userId,
+      trade: null,
+      experience_years: null,
+      work_area: null,
+      referral_code: null,
+      kyc_name: null,
+      aadhaar_last4: null,
+      aadhaar_reference: null,
+      aadhaar_status: 'not_started',
+      selfie_path: null,
+      selfie_status: 'not_started',
+      police_consent_at: null,
+      police_status: 'not_started',
+      skill_test_status: 'not_started',
+      upi_id: null,
+      upi_name: null,
+      upi_status: 'not_started',
+      status: 'draft',
+      review_reason: null,
+      helper_only: false,
+      online: false,
+      submitted_at: null,
+      approved_at: null,
+      created_at: ts,
+      updated_at: ts,
+      ...patch,
+    };
+    this.partners.set(userId, row);
+    return row;
+  }
+
+  private savePartner(row: PartnerRow, patch: Partial<PartnerRow>) {
+    Object.assign(row, patch, { updated_at: this.now().toISOString() });
+    return { ...row };
+  }
+
+  private editablePartner(userId: string) {
+    const row = this.partners.get(userId);
+    return row && PARTNER_EDITABLE.includes(row.status) ? row : null;
+  }
+
+  async getPartner(userId: string) {
+    const row = this.partners.get(userId);
+    return row ? { ...row } : null;
+  }
+
+  async phoneVerified(digits: string) {
+    return (this.otp.get(digits)?.verified_at ?? null) !== null;
+  }
+
+  async switchUnusedRole(userId: string, role: 'customer' | 'partner') {
+    const profile = this.profiles.get(userId);
+    if (!profile || profile.role === 'admin' || profile.full_name) return false;
+    if (this.everSignedIn(userId)) return false;
+    if (await this.phoneVerified((profile.phone ?? '').slice(1))) return false;
+    profile.role = role;
+    if (role === 'customer') this.partners.delete(userId);
+    else if (!this.partners.has(userId)) this.addPartner(userId);
+    return true;
+  }
+
+  async updatePartner(userId: string, patch: Partial<PartnerRow>) {
+    const row = this.editablePartner(userId);
+    return row ? this.savePartner(row, patch) : null;
+  }
+
+  async startAadhaar(userId: string, state: string, expiresAt: Date) {
+    if (!this.editablePartner(userId)) return false;
+    this.aadhaarStates.set(userId, { state, expires_at: expiresAt.getTime() });
+    return true;
+  }
+
+  async consumeAadhaarState(userId: string, state: string, now: Date) {
+    const open = this.aadhaarStates.get(userId);
+    if (!open || open.state !== state || open.expires_at <= now.getTime()) return false;
+    this.aadhaarStates.delete(userId);
+    return true;
+  }
+
+  async setNameIfMissing(userId: string, fullName: string) {
+    const profile = this.profiles.get(userId);
+    if (profile) profile.full_name ??= fullName;
+  }
+
+  async setPartnerOnline(userId: string, online: boolean) {
+    const row = this.partners.get(userId);
+    return row?.status === 'approved' ? this.savePartner(row, { online }) : null;
+  }
+
+  async saveSelfie(path: string, photo: Buffer, contentType: string) {
+    this.selfies.set(path, { photo, contentType });
+  }
+
+  async selfieExists(path: string) {
+    return this.selfies.has(path);
+  }
+
+  async deleteOtherSelfies(userId: string, keepPath: string) {
+    for (const path of this.selfies.keys()) {
+      if (path.startsWith(`${userId}/`) && path !== keepPath) this.selfies.delete(path);
+    }
+  }
+
+  private queueStatus(p: PartnerRow): QueueStatus {
+    const open = (s: string) => s === 'not_started' || s === 'pending';
+    const recent = Date.parse(p.submitted_at!) > this.now().getTime() - 24 * 3_600_000;
+    if (recent && p.upi_status !== 'failed' && open(p.police_status) && open(p.skill_test_status)) {
+      return 'new';
+    }
+    if (p.upi_status === 'failed') return 'name_mismatch';
+    if (p.police_status !== 'passed') return 'police_pending';
+    return p.skill_test_status !== 'passed' ? 'skill_test_due' : 'ready_to_approve';
+  }
+
+  async getVerification(userId: string): Promise<VerificationSubject | null> {
+    const row = this.partners.get(userId);
+    if (!row?.submitted_at) return null;
+    const profile = this.profiles.get(userId);
+    return {
+      partner: { ...row },
+      full_name: profile?.full_name ?? null,
+      phone: profile?.phone ?? null,
+      phone_verified: await this.phoneVerified((profile?.phone ?? '').slice(1)),
+      queue_status: this.queueStatus(row),
+    };
+  }
+
+  async listVerification(query: {
+    status?: QueueStatus;
+    q?: string;
+    page: number;
+    page_size: number;
+  }) {
+    const rows = [...this.partners.values()]
+      .filter((p) => p.status === 'under_review')
+      .sort((a, b) => a.submitted_at!.localeCompare(b.submitted_at!));
+    const all = await Promise.all(rows.map(async (p) => (await this.getVerification(p.user_id))!));
+    const q = query.q?.toLowerCase();
+    const digits = q && /^[0-9 +-]*[0-9][0-9 +-]*$/.test(q) ? q.replace(/[^0-9]/g, '') : null;
+    const items = all.filter(
+      (s) =>
+        (!query.status || s.queue_status === query.status) &&
+        (!q ||
+          (s.full_name ?? s.partner.kyc_name ?? '').toLowerCase().includes(q) ||
+          (digits !== null && (s.phone ?? '').includes(digits))),
+    );
+    const from = (query.page - 1) * query.page_size;
+    return { items: items.slice(from, from + query.page_size), total: items.length };
+  }
+
+  async reviewPartner(
+    userId: string,
+    review: PartnerReview,
+    audit: AuditEntry & { actor_id: string },
+  ): Promise<PartnerReviewOutcome> {
+    const row = this.partners.get(userId);
+    if (!row?.submitted_at) return 'not_found';
+    const skillOnly =
+      review.action === 'checks' && row.status === 'approved' && review.police === undefined;
+    if (row.status !== 'under_review' && !skillOnly) return 'not_under_review';
+    if (review.action === 'approve' && row.police_status !== 'passed') return 'police_not_passed';
+    const extra =
+      review.action === 'approve'
+        ? { helper_only: row.skill_test_status !== 'passed', upi_status: row.upi_status }
+        : review.action === 'checks'
+          ? { from: { police: row.police_status, skill_test: row.skill_test_status } }
+          : {};
+    // One transaction: when the audit entry fails, nothing changes.
+    await this.insertAudit({ ...audit, metadata: { ...audit.metadata, ...extra } });
+    if (review.action === 'approve') {
+      this.savePartner(row, {
+        status: 'approved',
+        approved_at: this.now().toISOString(),
+        review_reason: null,
+        helper_only: row.skill_test_status !== 'passed',
+      });
+    } else if (review.action === 'reject') {
+      this.savePartner(row, { status: 'not_approved', review_reason: review.reason });
+    } else if (review.action === 'checks') {
+      const skill = review.skill_test ?? row.skill_test_status;
+      this.savePartner(row, {
+        police_status: review.police ?? row.police_status,
+        skill_test_status: skill,
+        helper_only: row.status === 'approved' ? skill !== 'passed' : row.helper_only,
+      });
+    }
+    return 'ok';
   }
 
   // ---- Settings (mirrors the settings table) ------------------------------------------

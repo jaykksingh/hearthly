@@ -63,18 +63,34 @@ export function createTestApp(
       full_name: typeof metadata.full_name === 'string' ? metadata.full_name : null,
       preferred_language: lang,
     });
+    if (role === 'partner') {
+      const code = String(metadata.referral_code ?? '').toUpperCase();
+      store.addPartner(user.id, {
+        referral_code: /^[A-Z0-9-]{1,32}$/.test(code) ? code : null,
+      });
+    }
   };
   // ON DELETE CASCADE from auth.users to profiles, staff_members and addresses.
   auth.onUserDeleted = (id) => {
     store.profiles.delete(id);
     store.staff.delete(id);
     store.addresses.delete(id);
+    store.partners.delete(id);
   };
   /** Emails the API sent (the stub only logs them; tests read invite links here). */
   const emails: { to: string; subject: string; text: string }[] = [];
   const mail = { fail: false };
+  /** SMS to workers (the stub never logs the text). */
+  const texts: { to: string; message: string }[] = [];
+  const smsProvider = { fail: false };
   const providers: Providers = {
     ...createStubProviders(opts.logger ?? silentLogger),
+    sms: {
+      async send(to, message) {
+        if (smsProvider.fail) throw new Error('sms provider down (fake)');
+        texts.push({ to, message });
+      },
+    },
     email: opts.email ?? {
       deliverable: true,
       async send(m: { to: string; subject: string; text: string }) {
@@ -149,8 +165,22 @@ export function createTestApp(
       phone,
       full_name: opts.fullName ?? null,
     });
+    if (opts.role === 'partner') store.addPartner(user.id);
     return user.id;
   }
 
-  return { app, store, auth, clock, addUser, addPhoneUser, codeFor, emails, mail };
+  return {
+    app,
+    store,
+    auth,
+    clock,
+    addUser,
+    addPhoneUser,
+    codeFor,
+    emails,
+    mail,
+    texts,
+    smsProvider,
+    providers,
+  };
 }

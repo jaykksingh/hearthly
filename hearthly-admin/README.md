@@ -67,13 +67,14 @@ A super admin invites a work email with a role from Staff and roles. The API ema
 
 What uses the API today, and what is still static:
 
-| Area                                                                                                                                                                             | Data                                                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign-in, two-step (enrol and code), session, sign out, role landing                                                                                                              | hearthly-api                                                                                                                             |
-| Signed-in person: name, staff role, access list (sidebar locks, role-aware buttons via `useStaffUser()`)                                                                         | hearthly-api (`GET /admin/me`)                                                                                                           |
-| Staff: list, "Reset two-step", invites (send, list, revoke), role changes, the two-step deadline; the invite page `/invite`                                                      | hearthly-api                                                                                                                             |
-| Audit log: entries, filters (staff, action, entity, IST dates), pages, CSV export                                                                                                | hearthly-api (`GET /admin/audit-logs`)                                                                                                   |
-| Everything else (dashboard, dispatch, bookings, customers, workers, verification, field camps, disputes, rate cards, societies, payouts, payments, reports, broadcast, settings) | Static data in `src/features/<area>/data.ts`, with local React state for actions. Each area moves to RTK Query when its API routes exist |
+| Area                                                                                                                                                               | Data                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in, two-step (enrol and code), session, sign out, role landing                                                                                                | hearthly-api                                                                                                                             |
+| Signed-in person: name, staff role, access list (sidebar locks, role-aware buttons via `useStaffUser()`)                                                           | hearthly-api (`GET /admin/me`)                                                                                                           |
+| Staff: list, "Reset two-step", invites (send, list, revoke), role changes, the two-step deadline; the invite page `/invite`                                        | hearthly-api                                                                                                                             |
+| Audit log: entries, filters (staff, action, entity, IST dates), pages, CSV export                                                                                  | hearthly-api (`GET /admin/audit-logs`)                                                                                                   |
+| Worker verification (queue, checks, decisions) and its sidebar badge                                                                                               | `GET /admin/verification`, `GET /admin/verification/:userId` and its actions                                                             |
+| Everything else (dashboard, dispatch, bookings, customers, workers, field camps, disputes, rate cards, societies, payouts, payments, reports, broadcast, settings) | Static data in `src/features/<area>/data.ts`, with local React state for actions. Each area moves to RTK Query when its API routes exist |
 
 The static areas still read the fixed demo clock (`DEMO_NOW` in `src/lib/demo-user.ts`) so their sample data never drifts. Who is signed in comes from the session, not from the demo user (`useStaffUser()` falls back to the demo user only in unit tests that render one component without a session).
 
@@ -113,7 +114,7 @@ Config is read from environment variables. Next.js loads `.env.local` for local 
 - signing out in one browser signs the same account out in every other open console within a second (the same session event stream as the API)
 - staff invites: mock mode sends no email and never logs the link; signed in as a super admin, open `/bff/admin/mock/outbox` to read the invite emails (then open the `/invite#token=...` link). An email containing `taken` answers "email in use". Invites, revokes, role changes and the two-step deadline appear in the audit log
 
-CI (`.github/workflows/ci.yml`) runs lint, typecheck, test and build.
+CI (`.github/workflows/admin.yml` at the repository root) runs lint, typecheck, test and build.
 
 ## Scripts
 

@@ -41,14 +41,14 @@ OTP goes through the API, not straight to Supabase from the app, so that abuse l
 ### `POST /auth/otp`
 Body: `{ phone: "+91XXXXXXXXXX", role?: "customer" | "partner" (default customer), whatsapp_opt_in?: boolean, referral_code?: string, preferred_language?: "en" | "hi" }`
 - Sign-ups are off in Supabase (the anon key is public), so for a new number the API first creates the user with the admin API (`auth.admin.createUser({ phone, phone_confirm: true, user_metadata: { role, whatsapp_opt_in, referral_code, preferred_language } })`), then sends the code. `role` and `preferred_language` are only applied when a new user is created, and `admin` is never accepted.
-- **Built so far: customers only.** `role: "partner"` answers `VALIDATION_FAILED` until the partner onboarding endpoints (PAR-ONB) exist, and a number that belongs to a partner account answers `FORBIDDEN` (below).
+- One number is one account, customer or partner. Asking with the other role answers `FORBIDDEN` (below), except when nobody ever signed in with the number: then the account takes the role asked for now, so choosing the wrong side of the app first does no harm.
 - The account is created only when a send is allowed (after the checks below), so numbers cannot be registered faster than codes can be sent.
 - `200 { data: { resend_after_s: 30 } }`
 - Errors:
   - `INVALID_PHONE` 400: the number is not 10 digits starting 6–9 after +91 (also when it is missing).
   - `OTP_RESEND_TOO_SOON` 429: `details.retry_after_s`. 30 seconds between codes, and at most 5 codes an hour per number (then `retry_after_s` runs to the end of that hour).
   - `OTP_LOCKED` 423: `details.locked_until` (five wrong codes, below).
-  - `FORBIDDEN` 403: `details.reason` is `partner_account` (a partner number; partner sign-in is not in the app yet) or `not_allowed` (a staff account: staff never sign in with a phone code, which with their authenticator would skip the password). Nothing is sent.
+  - `FORBIDDEN` 403: `details.reason` is `partner_account` (asked as a customer), `customer_account` (asked as a partner) or `not_allowed` (a staff account: staff never sign in with a phone code, which with their authenticator would skip the password). Nothing is sent.
   - `RATE_LIMITED` 429: 60 codes per 15 minutes per client IP (generous: mobile carriers share IPv4 addresses), or Supabase's own SMS limit. Not counted against the number.
   - `OTP_SEND_FAILED` 502: Supabase or its SMS provider did not send it. `AUTH_UNAVAILABLE` 503: Supabase Auth could not be reached. Neither counts: the person can try again at once.
 
@@ -64,7 +64,7 @@ Body: `{ phone, code: "123456" }`
   - `OTP_EXPIRED` 400.
   - `OTP_LOCKED` 423: `details.locked_until`. Five wrong codes lock the number for 15 minutes. Attempts are reserved before the code is checked, so parallel guesses cannot get past five; while locked, `POST /auth/otp` is refused too.
   - `RATE_LIMITED` 429 (120 checks or 60 wrong codes per 15 minutes per client IP, or Supabase's limit) and `AUTH_UNAVAILABLE` 503: not counted as wrong codes.
-  - `FORBIDDEN` 403: the account is not a customer account (as for `POST /auth/otp`); the new session is revoked.
+  - `FORBIDDEN` 403: a staff account (`not_allowed`); the new session is revoked.
 
 ### Session upkeep (mobile and admin)
 
@@ -112,8 +112,8 @@ The full Aadhaar number is never stored or returned (API-AUTH-06).
 | `GET /partner/me` | – | `PartnerProfile` (the row is created as `draft` by the signup trigger when role=partner) |
 | `PUT /partner/onboarding/trade` | `{ trade, experience_years: 0-50, work_area: string, referral_code?: string }` | `PartnerProfile` |
 | `POST /partner/kyc/aadhaar/start` | – | `{ redirect_url, state }` |
-| `POST /partner/kyc/aadhaar/complete` | `{ state, code }` | `PartnerProfile`; `KYC_FAILED` 400 |
-| `POST /partner/kyc/selfie/photo` | `multipart/form-data`, field `photo` (JPEG or PNG, max 5 MB) | `201 { path }`. The API stores it in the private Storage bucket `kyc-selfies` at `<user_id>/selfie-<ts>.jpg` (the app never talks to Storage). `PAYLOAD_TOO_LARGE` 413, `VALIDATION_FAILED` 400 for another file type |
+| `POST /partner/kyc/aadhaar/complete` | `{ state, code }` | `PartnerProfile`; `KYC_FAILED` 400 (also when `state` is unknown, used, older than 30 minutes or another person's) |
+| `POST /partner/kyc/selfie/photo` | `multipart/form-data`, field `photo` (JPEG or PNG, max 5 MB) | `201 { path }`. The API stores it in the private Storage bucket `kyc-selfies` at `<user_id>/selfie-<ts>.jpg` or `.png` (the app never talks to Storage). `PAYLOAD_TOO_LARGE` 413, `VALIDATION_FAILED` 400 for another file type |
 | `POST /partner/kyc/selfie` | `{ path }` | `PartnerProfile` (`selfie_status` is passed or failed; failed means "retake") |
 | `POST /partner/kyc/police-consent` | `{ consent: true }` | `PartnerProfile` (sets `police_consent_at` and `police_status=pending`) |
 | `PUT /partner/upi` | `{ upi_id }` | `PartnerProfile`; `UPI_INVALID` 400; `UPI_NAME_MISMATCH` 409 with `details.upi_name` (the value is kept, `upi_status=failed`) |
@@ -121,6 +121,13 @@ The full Aadhaar number is never stored or returned (API-AUTH-06).
 | `POST /partner/online` | `{ online: boolean, lat?, lng? }` | Only when `approved`; otherwise `PARTNER_NOT_APPROVED` 403. From M4: `lat`/`lng` are optional, going online with no known location gives `LOCATION_REQUIRED` 400, and going offline withdraws live offers ([API_CONTRACT_M4.md](API_CONTRACT_M4.md) 10.2) |
 
 All partner endpoints require auth with role partner.
+
+- The application can be changed while `draft` or `not_approved`; a worker who was not approved fixes it and submits again (`review_reason` is cleared).
+- Submit needs `trade`, `aadhaar`, `selfie`, `police_consent` and `upi` (the values of `details.missing`). A UPI name mismatch does not stop it here: staff see `name_mismatch` in the queue. The app asks for a matching ID first. Submitting twice returns the application.
+- A new trade resets the skill test. An Aadhaar of another person resets the selfie, police consent and UPI. After a failed police check a new consent is needed.
+- Names are compared without case, spacing and punctuation. `profiles.full_name` is set from the Aadhaar name when it is empty.
+- `aadhaar/start`, the photo upload, the selfie check and the UPI check are limited to 20 each per person per hour (`RATE_LIMITED` 429).
+- Only the photo that was checked last is kept.
 
 ## Admin auth (API-AUTH-08, ADM-AUTH)
 
@@ -252,18 +259,27 @@ Assumptions: `support` is not in the PRD matrix, so it gets customer-facing area
 | Endpoint | Staff roles | Result |
 |---|---|---|
 | `GET /admin/verification?status=&q=&page=&page_size=` | verification group | list of `{ user_id, full_name, phone, trade, queue_status, waiting_since, checks }`, where `checks` has the same shape as in the detail endpoint: `{ phone_otp, aadhaar_ekyc, photo_match, upi_name, police, skill_test }`, each a `CheckStatus`. Only applications with `status=under_review` are listed, oldest first. |
-| `GET /admin/verification/:userId` | verification group | `{ partner: PartnerProfile & { full_name, phone }, checks: { phone_otp, aadhaar_ekyc, photo_match, upi_name, police, skill_test }: CheckStatus each, can_approve: boolean, approve_blocked_reason?: string, helper_only_until_skill_test: boolean }` |
+| `GET /admin/verification/:userId` | verification group | `{ partner: PartnerProfile & { full_name, phone }, checks: { phone_otp, aadhaar_ekyc, photo_match, upi_name, police, skill_test }: CheckStatus each, can_approve: boolean, approve_blocked_reason?: string (a short phrase for the button, such as "waiting for police verification"), helper_only_until_skill_test: boolean }` |
 | `POST /admin/verification/:userId/approve` | verification group | Allowed only when police=passed (otherwise `APPROVAL_BLOCKED` 409). If skill_test is not passed, the partner is approved with `helper_only=true` |
 | `POST /admin/verification/:userId/reject` | verification group | `{ reason }`: status `not_approved` and `review_reason` are set, and the reason is sent by SMS |
 | `POST /admin/verification/:userId/request-document` | verification group | `{ document: "aadhaar" | "selfie" | "upi" | "police_form" | "other", note?: string (max 500) }`: SMS to the worker. Returns `{ data: { ok: true } }` |
 | `POST /admin/verification/:userId/chase-police` | verification group | Records the chase. Returns `{ data: { ok: true } }` |
 | `PATCH /admin/verification/:userId/checks` | verification group | `{ police?: CheckStatus, skill_test?: CheckStatus }`: manual update until providers are integrated |
 
-Approve and reject return the same payload as the detail endpoint. Every action writes `audit_logs` (ADM-VER-04). The "verification group" is `super_admin` and `verification` (PRD 10.4: ops cannot approve workers).
+Approve, reject and the checks update return the same payload as the detail endpoint. Every action writes `audit_logs` in the same transaction (ADM-VER-04): `admin.verification.approved`, `.rejected`, `.document_requested`, `.police_chased`, `.checks_updated`.
+
+- Actions on an application that is no longer `under_review` answer `NOT_UNDER_REVIEW` 409. One exception: the skill test can still be set after approval, and passing it clears `helper_only`.
+- `NOT_FOUND` 404 for people who are not partners or never submitted an application.
+- SMS goes out in the worker's language after the decision is saved. If it fails, approve and reject still count (the app shows the result); request-document answers `SMS_SEND_FAILED` 502.
+- `q` matches part of the name or phone number.
+
+ The "verification group" is `super_admin` and `verification` (PRD 10.4: ops cannot approve workers).
 
 `new` is derived first: the application was submitted less than 24 h ago and no check has a result yet (police and skill test are `not_started` or `pending`, and the UPI check has not failed). Otherwise rules 1-4 apply in order.
 
 ### Ops-assisted sign-up (PAR-ONB-05, Assumption)
+
+**Not built yet.**
 
 Staff (`field-camps` group: super_admin, ops) create a partner by phone and then fill the same fields the partner app does.
 
@@ -274,7 +290,7 @@ Staff (`field-camps` group: super_admin, ops) create a partner by phone and then
 
 - Language (PLT-I18N-02): `preferred_language` is returned on every profile payload and accepts `en` or `hi`.
 - `profiles.phone` is always returned as E.164 (`+91...`), though Supabase stores it without the `+`.
-- Extra error codes: `CONFIG_ERROR` 500 (the admin console and the API have different `CLIENT_FORWARDING_SECRET` values); `OTP_SEND_FAILED` 502; `CANNOT_CHANGE_OWN_ROLE` 403; `ALREADY_STAFF`, `EMAIL_IN_USE`, `INVITE_PENDING` 409; `INVITE_INVALID` 404; `INVITE_SEND_FAILED` 502; `INVITES_UNAVAILABLE` 503; `PARTNER_NOT_EDITABLE` 409 (trade, KYC, UPI or consent changes once the application is `under_review` or `approved`); `AADHAAR_REQUIRED` 409 (selfie or UPI before the Aadhaar check has passed); `PHONE_ALREADY_REGISTERED` 409; `PAYLOAD_TOO_LARGE` 413. Malformed JSON returns `VALIDATION_FAILED`.
+- Extra error codes: `CONFIG_ERROR` 500 (the admin console and the API have different `CLIENT_FORWARDING_SECRET` values); `OTP_SEND_FAILED` 502; `CANNOT_CHANGE_OWN_ROLE` 403; `ALREADY_STAFF`, `EMAIL_IN_USE`, `INVITE_PENDING` 409; `INVITE_INVALID` 404; `INVITE_SEND_FAILED` 502; `INVITES_UNAVAILABLE` 503; `PARTNER_NOT_EDITABLE` 409 (trade, KYC, UPI or consent changes once the application is `under_review` or `approved`); `AADHAAR_REQUIRED` 409 (selfie or UPI before the Aadhaar check has passed); `PHONE_ALREADY_REGISTERED` 409; `NOT_UNDER_REVIEW` 409; `SMS_SEND_FAILED` 502; `PAYLOAD_TOO_LARGE` 413. Malformed JSON returns `VALIDATION_FAILED`.
 - `POST /auth/otp/verify`: Supabase answers a wrong and an expired code the same way. The API reports `OTP_EXPIRED` when no code was sent in the last 10 minutes, otherwise `OTP_INVALID`. The fifth wrong code returns `OTP_LOCKED` (not `OTP_INVALID`). The fifth wrong admin password likewise returns `ACCOUNT_LOCKED`, and the fifth wrong admin two-step code `MFA_LOCKED`.
 - `is_new_user` is true until the first successful verify for that phone.
 - Stub test hooks (`PROVIDER_MODE=stub` only): DigiLocker `code: "fail"` gives `KYC_FAILED`; a selfie path containing `nomatch` gives `selfie_status=failed`.
@@ -295,7 +311,7 @@ Clients have no database access: `anon` and `authenticated` have no privileges o
 | `addresses` | per AddressInput, plus `user_id fk`, `is_default` (at most one per customer), timestamps. RLS: owner CRUD, admin read |
 | `profiles.referral_code` | The code a customer typed at onboarding (letters, digits, dashes; upper-case) |
 | `staff_invites` | `id, email, staff_role, token_hash (SHA-256 of the link's token), invited_by, created_at, expires_at, accepted_at, accepted_user_id, revoked_at, revoked_by`. One open invite per email. Service role only; RLS admin read |
-| `partner_profiles` | per PartnerProfile. `user_id pk/fk`. RLS: owner read; owner update only via the API (service role); admin read |
+| `partner_profiles` | per PartnerProfile, plus columns the API never returns: `aadhaar_last4`, `aadhaar_reference`, `selfie_path` and the open DigiLocker request (`aadhaar_state`, `aadhaar_state_expires_at`). `user_id pk/fk`. RLS: owner read, admin read; written by the API only. Staff actions go through `review_partner`, which also writes the audit entry |
 | `staff_members` | `user_id pk/fk, staff_role, created_at`. RLS: admin read |
 | `auth_attempts` | `key pk (password:<sha256 of email> or totp:<user id>), attempt_count, locked_until, updated_at`. Service role only. Attempts are reserved before the check (`begin_auth_attempt`), then recorded or refunded; lock state is computed in the database. Replaces `admin_login_attempts` |
 | `mfa_used_codes` | Last accepted two-step code per user (hash, 90 s). Service role only |
@@ -304,7 +320,7 @@ Clients have no database access: `anon` and `authenticated` have no privileges o
 | `profiles.sessions_valid_after`, `sessions_revoked_reason` | Set by `revoke_user_sessions(user, reason)`; older sessions are refused and the 401 says why |
 | `admin_mfa_enrolments` | Pending authenticator per user (`factor_id, qr_code, secret, expires_at`), so enrolment is idempotent. Deleted on verify or reset. Service role only |
 | `audit_logs` | `id, actor_id null, action, target_type, target_id, metadata jsonb, ip, created_at`. Insert by service role; admin read; never updated |
-| storage bucket `kyc-selfies` | private. Owner can upload to their own folder; admin can read |
+| storage bucket `kyc-selfies` | private, JPEG or PNG, max 5 MB. Only the API reads or writes it |
 | storage bucket `audio` | public read. Writes use the service role |
 
 The signup trigger creates a `partner_profiles` row (status `draft`) when role=partner.

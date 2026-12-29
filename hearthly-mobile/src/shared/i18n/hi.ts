@@ -475,7 +475,9 @@ const hi: Catalogue<typeof en> = {
     partnerBox: 'काम की तलाश में हैं, कर्मचारी की नहीं?',
     partnerLink: 'Hearthly Partner पाएँ',
     partnerAccount:
-      'यह नंबर Hearthly Partner के रूप में रजिस्टर है। पार्टनर साइन इन अभी इस ऐप में नहीं है।',
+      'यह नंबर Hearthly Partner के रूप में रजिस्टर है। साइन इन के लिए नीचे पार्टनर वाला लिंक दबाएँ।',
+    customerAccount:
+      'इस नंबर से पहले से ग्राहक खाता है। Hearthly के साथ काम करने के लिए दूसरा नंबर डालें।',
     notAllowed: 'इस नंबर से यहाँ साइन इन नहीं हो सकता।',
   },
   otp: {
@@ -986,6 +988,7 @@ const hi: Catalogue<typeof en> = {
       getOtp: 'OTP पाएँ',
       referralLabel: 'किसी साथी ने भेजा है?',
       referralPlaceholder: 'साथी का मोबाइल नंबर या कोड',
+      referralInvalid: 'सिर्फ़ अंग्रेज़ी अक्षर, अंक और डैश लिखें।',
       next: 'आगे बढ़ें',
     },
     trade: {
@@ -1033,7 +1036,7 @@ const hi: Catalogue<typeof en> = {
       cameraDenied:
         'कैमरे की इजाज़त बंद है। फ़ोटो लेने के लिए सेटिंग में कैमरा चालू करें।',
       aadhaarReturn: 'DigiLocker से लौट आया',
-      shutter: 'फ़ोटो खींचें',
+      aadhaarAgain: 'दोबारा करें',
       retake: 'दोबारा लें',
       openSettings: 'सेटिंग खोलें',
       policeTitle: 'पुलिस वेरिफ़िकेशन के लिए सहमति',
@@ -1100,6 +1103,7 @@ const hi: Catalogue<typeof en> = {
       reasonLabel: 'वजह',
       notApprovedHelp:
         'अगर आपको लगता है कि यह गलती है, तो हेल्पलाइन पर कॉल करें।',
+      fix: 'ठीक करके फिर भेजें',
       refresh: 'स्थिति देखें',
       refreshing: 'देख रहे हैं…',
     },

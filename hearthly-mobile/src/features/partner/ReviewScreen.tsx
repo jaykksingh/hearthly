@@ -19,11 +19,17 @@ import {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '@/navigation/types';
 import { env } from '@/config/env';
-import { resetToPartnerApp, resetToWelcome } from '@/navigation/flow';
+import { signOut, usePartner } from '@/features/auth/session';
+import {
+  resetToPartnerApp,
+  resetToPartnerOnboarding,
+  resetToWelcome,
+} from '@/navigation/flow';
 import { colors, spacing } from '@/shared/theme';
 import type { CheckStatus } from '@/types';
+import { refreshPartner } from './api';
 import { partnerProfile, reviewSamples } from './data';
-import type { ReviewStatus } from './types';
+import { partnerErrorMessage } from './errors';
 import { VideoTile } from './MediaTile';
 import { partnerClip } from './clips';
 
@@ -48,24 +54,40 @@ function checkPill(
   };
 }
 
-/** P06: under review, approved, and not approved (with the reason). */
+/**
+ * P06 (PAR-KYC-05): under review, approved, and not approved with the reason
+ * staff gave; then the worker can fix the application and send it again.
+ */
 export default function ReviewScreen({
   route,
 }: NativeStackScreenProps<RootStackParamList, 'PartnerReview'>) {
   const { t } = useTranslation();
-  const [status, setStatus] = useState<ReviewStatus>(
-    route.params?.status ?? 'under_review',
-  );
+  // The Demo switcher opens a sample state; "Check status" goes back to the real one.
+  const [sample, setSample] = useState(route.params?.status ?? null);
+  const live = usePartner();
   const [checking, setChecking] = useState(false);
-  const p = { ...partnerProfile, ...reviewSamples[status] };
+  const [error, setError] = useState<string | null>(null);
+  const p =
+    sample || !live
+      ? { ...partnerProfile, ...reviewSamples[sample ?? 'under_review'] }
+      : live;
 
-  // Static preview: the first refresh moves the sample to the approved state.
-  const check = () => {
+  const check = async () => {
     setChecking(true);
-    setTimeout(() => {
-      setStatus('approved');
+    setError(null);
+    try {
+      await refreshPartner();
+      setSample(null);
+    } catch (e) {
+      setError(partnerErrorMessage(e, t, t('errors.generic')));
+    } finally {
       setChecking(false);
-    }, 700);
+    }
+  };
+
+  const logOut = () => {
+    resetToWelcome();
+    signOut();
   };
 
   const police = checkPill(t, p.police_status, 'police');
@@ -94,6 +116,13 @@ export default function ReviewScreen({
               title={t('partner.review.goHome')}
               onPress={resetToPartnerApp}
             />
+          ) : rejected ? (
+            <PrimaryButton
+              variant="partner"
+              title={t('partner.review.fix')}
+              onPress={resetToPartnerOnboarding}
+              testID="review-fix"
+            />
           ) : (
             <PrimaryButton
               variant="partner"
@@ -106,13 +135,13 @@ export default function ReviewScreen({
               onPress={check}
             />
           )}
-          <SecondaryButton
-            title={t('common.signOut')}
-            onPress={resetToWelcome}
-          />
+          <SecondaryButton title={t('common.signOut')} onPress={logOut} />
         </StickyFooter>
       }
     >
+      {error ? (
+        <Banner tone="danger" message={error} testID="review-error" />
+      ) : null}
       {approved ? (
         <View style={styles.head}>
           <View style={[styles.badge, { backgroundColor: colors.leafSoft }]}>
@@ -135,7 +164,9 @@ export default function ReviewScreen({
           <Banner
             tone="danger"
             title={t('partner.review.reasonLabel')}
-            message={p.review_reason ? t('partner.review.reasonDefault') : ''}
+            message={
+              sample ? t('partner.review.reasonDefault') : p.review_reason ?? ''
+            }
           />
           <AppText variant="body" color={colors.textMuted}>
             {t('partner.review.notApprovedHelp')}

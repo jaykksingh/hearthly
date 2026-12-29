@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { DocumentKind } from "./types";
+import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { fieldClass } from "@/components/ui/FilterBar";
@@ -21,17 +22,22 @@ const area =
 
 export function RejectDialog({
   name,
+  pending,
+  error,
   onCancel,
   onConfirm,
 }: {
   name: string;
+  pending?: boolean;
+  /** The last try failed: the text stays so it can be sent again. */
+  error?: string | null;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
 }) {
   const [reason, setReason] = useState("");
   const ok = reason.trim().length > 0;
   return (
-    <Dialog title={`Reject ${name}?`} onClose={onCancel}>
+    <Dialog title={`Reject ${name}?`} onClose={onCancel} busy={pending}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -44,6 +50,7 @@ export function RejectDialog({
           <textarea
             required
             rows={4}
+            maxLength={NOTE_MAX}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             className={area}
@@ -52,11 +59,17 @@ export function RejectDialog({
             The worker gets this reason by SMS.
           </span>
         </label>
+        {error && <Banner tone="danger">{error}</Banner>}
         <div className="flex flex-wrap justify-end gap-2.5">
-          <Button variant="secondary" onClick={onCancel}>
+          <Button variant="secondary" disabled={pending} onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit" variant="destructive" disabled={!ok}>
+          <Button
+            type="submit"
+            variant="destructive"
+            disabled={!ok}
+            loading={pending}
+          >
             Reject worker
           </Button>
         </div>
@@ -67,10 +80,15 @@ export function RejectDialog({
 
 export function DocumentDialog({
   name,
+  pending,
+  error,
   onCancel,
   onConfirm,
 }: {
   name: string;
+  pending?: boolean;
+  /** The last try failed: the text stays so it can be sent again. */
+  error?: string | null;
   onCancel: () => void;
   onConfirm: (document: DocumentKind, note?: string) => void;
 }) {
@@ -79,7 +97,11 @@ export function DocumentDialog({
   );
   const [note, setNote] = useState("");
   return (
-    <Dialog title={`Ask ${name} for a document`} onClose={onCancel}>
+    <Dialog
+      title={`Ask ${name} for a document`}
+      onClose={onCancel}
+      busy={pending}
+    >
       <form
         className="flex flex-col gap-4"
         onSubmit={(e) => {
@@ -114,11 +136,14 @@ export function DocumentDialog({
             The worker gets an SMS asking for it.
           </span>
         </label>
+        {error && <Banner tone="danger">{error}</Banner>}
         <div className="flex flex-wrap justify-end gap-2.5">
-          <Button variant="secondary" onClick={onCancel}>
+          <Button variant="secondary" disabled={pending} onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit">Send request</Button>
+          <Button type="submit" loading={pending}>
+            Send request
+          </Button>
         </div>
       </form>
     </Dialog>
