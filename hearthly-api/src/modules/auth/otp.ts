@@ -1,11 +1,19 @@
 import type { Request } from 'express';
 import { clientOf, ipBucket } from '../../audit/audit.js';
 import type { AuthGateway, IssuedSession, VerifyOtpResult } from '../../auth/gateway.js';
-import { LOCKOUT, RATE_LIMITS, OTP, type Profile, type Store } from '../../data/types.js';
+import {
+  LOCKOUT,
+  RATE_LIMITS,
+  OTP,
+  type PartnerRow,
+  type Profile,
+  type Store,
+} from '../../data/types.js';
 import { AppError, ErrorCode, errors } from '../../http/errors.js';
 import type { Logger } from '../../http/logger.js';
 import { reserveIpAttempt } from '../admin/clientLimits.js';
 import { lockKey } from '../admin/lockKeys.js';
+import { partnerView, type PartnerView } from '../partner/view.js';
 
 export interface OtpDeps {
   store: Store;
@@ -38,28 +46,36 @@ const otpLocked = (lockedUntil: string | null) =>
     { locked_until: lockedUntil },
   );
 
+type PhoneRole = 'customer' | 'partner';
+
 /**
- * Who may sign in on the customer app. Staff accounts never sign in with a phone code (an
- * OTP session plus their authenticator would skip the password). Partner sign-in arrives
- * with the partner onboarding endpoints (PAR-ONB); until then those accounts are refused.
+ * Staff accounts never sign in with a phone code (an OTP session plus their authenticator
+ * would skip the password).
  */
-function refusePhoneSignIn(profile: Profile): AppError | null {
-  if (profile.role === 'customer') return null;
-  if (profile.role === 'partner') {
-    return new AppError(
-      403,
-      ErrorCode.FORBIDDEN,
-      'This number belongs to a Hearthly Partner account. Partner sign-in is not available in this app yet.',
-      { reason: 'partner_account' },
-    );
-  }
-  return new AppError(403, ErrorCode.FORBIDDEN, 'This number cannot be used to sign in here.', {
+const staffRefused = () =>
+  new AppError(403, ErrorCode.FORBIDDEN, 'This number cannot be used to sign in here.', {
     reason: 'not_allowed',
   });
-}
+
+/** One number, one account: a partner cannot also be a customer with the same number. */
+const otherRoleRefused = (role: PhoneRole) =>
+  role === 'partner'
+    ? new AppError(
+        403,
+        ErrorCode.FORBIDDEN,
+        'This number belongs to a Hearthly Partner account. Sign in as a partner.',
+        { reason: 'partner_account' },
+      )
+    : new AppError(
+        403,
+        ErrorCode.FORBIDDEN,
+        'This number belongs to a customer account. Sign in as a customer, or use another number.',
+        { reason: 'customer_account' },
+      );
 
 export interface OtpRequest {
   phone: string;
+  role: PhoneRole;
   whatsapp_opt_in: boolean;
   referral_code: string | null;
   preferred_language: 'en' | 'hi' | null;
@@ -69,11 +85,12 @@ export interface OtpRequest {
  * POST /auth/otp (API-AUTH-01/02).
  *
  * 1. Per-client-IP limit on sends (stops SMS pumping across many numbers).
- * 2. Staff and partner accounts are refused before anything is sent.
+ * 2. Staff accounts, and accounts of the other role, are refused before anything is sent. An
+ *    account nobody has signed in to yet takes the role asked for now (step 4).
  * 3. The send is reserved in the database (atomic): refused while the number is locked by
  *    five wrong codes, within 30 s of the last code, or past five codes in an hour.
  * 4. A new number gets its account now (sign-ups are off in Supabase), with the role and
- *    sign-up choices in the user metadata the signup trigger reads. Only customers for now.
+ *    sign-up choices in the user metadata the signup trigger reads.
  * 5. Supabase Auth sends the code. If that fails the reservation is given back, so the
  *    person can try again at once.
  */
@@ -85,7 +102,7 @@ export async function requestOtp(deps: OtpDeps, req: Request, input: OtpRequest)
   await hitIpLimit(deps, req, 'otp-send-ip', RATE_LIMITS.otpSends);
 
   let userId = await store.findUserIdByPhone(digits);
-  if (userId) await assertMaySignIn(store, userId);
+  if (userId) await assertMaySignIn(store, userId, digits, input.role);
 
   const reservation = await store.beginOtpSend(digits, lockKey.otp(digits));
   if (!reservation.allowed) {
@@ -101,7 +118,7 @@ export async function requestOtp(deps: OtpDeps, req: Request, input: OtpRequest)
   try {
     if (!userId) {
       const made = await auth.createPhoneUser(phone, {
-        role: 'customer',
+        role: input.role,
         whatsapp_opt_in: input.whatsapp_opt_in,
         ...(input.referral_code ? { referral_code: input.referral_code } : {}),
         ...(input.preferred_language ? { preferred_language: input.preferred_language } : {}),
@@ -113,8 +130,10 @@ export async function requestOtp(deps: OtpDeps, req: Request, input: OtpRequest)
         // Created by a parallel request a moment ago: use that account.
         userId = await store.findUserIdByPhone(digits);
         if (!userId) throw new Error('phone account exists but could not be found');
-        await assertMaySignIn(store, userId);
+        await takeRole(store, userId, input.role);
       }
+    } else {
+      await takeRole(store, userId, input.role);
     }
 
     const sent = await auth.sendPhoneOtp(phone);
@@ -149,26 +168,52 @@ export async function requestOtp(deps: OtpDeps, req: Request, input: OtpRequest)
   return { resend_after_s: OTP.resendSeconds };
 }
 
-async function assertMaySignIn(store: Store, userId: string) {
+async function phoneRole(store: Store, userId: string): Promise<PhoneRole> {
   const profile = await store.getProfile(userId);
   if (!profile) throw new Error('phone account has no profile');
-  const refused = refusePhoneSignIn(profile);
-  if (refused) throw refused;
+  if (profile.role === 'admin') throw staffRefused();
+  return profile.role;
 }
 
-export type NextStep = 'customer_onboarding' | 'home';
+/** Before a send is counted: refuses staff and accounts already used in the other role. */
+async function assertMaySignIn(store: Store, userId: string, digits: string, asked: PhoneRole) {
+  const role = await phoneRole(store, userId);
+  if (role !== asked && (await store.phoneVerified(digits))) throw otherRoleRefused(role);
+}
+
+/** Once the send is allowed: an account never signed in to moves to the role asked for. */
+async function takeRole(store: Store, userId: string, asked: PhoneRole) {
+  const role = await phoneRole(store, userId);
+  if (role !== asked && !(await store.switchUnusedRole(userId, asked))) {
+    throw otherRoleRefused(role);
+  }
+}
+
+export type NextStep = 'customer_onboarding' | 'partner_onboarding' | 'partner_review' | 'home';
 
 export interface OtpVerified {
   session: IssuedSession;
   user: { id: string; phone: string };
   profile: Profile;
+  partner?: PartnerView;
   is_new_user: boolean;
   next_step: NextStep;
 }
 
-/** Where the app goes after sign-in (API_CONTRACT_M1 `next_step`, customers). */
-export const nextStepFor = (profile: Profile): NextStep =>
-  profile.full_name ? 'home' : 'customer_onboarding';
+/** Where the app goes after sign-in (API_CONTRACT_M1 `next_step`). */
+export function nextStepFor(profile: Profile, partner: PartnerRow | null): NextStep {
+  if (profile.role !== 'partner') return profile.full_name ? 'home' : 'customer_onboarding';
+  if (partner?.status === 'approved') return 'home';
+  return !partner || partner.status === 'draft' ? 'partner_onboarding' : 'partner_review';
+}
+
+/** A partner's application; every partner has one (signup trigger). */
+export async function partnerOf(store: Store, profile: Profile): Promise<PartnerRow | null> {
+  if (profile.role !== 'partner') return null;
+  const partner = await store.getPartner(profile.id);
+  if (!partner) throw new Error('partner account has no partner profile');
+  return partner;
+}
 
 /**
  * POST /auth/otp/verify (API-AUTH-01/02).
@@ -180,7 +225,7 @@ export const nextStepFor = (profile: Profile): NextStep =>
  *    wrong and an expired code the same way, so this is how the two are told apart.
  * 4. Supabase Auth checks the code. A wrong code is counted; the fifth locks the number for
  *    15 minutes and answers OTP_LOCKED. A rate limit or an outage is not counted.
- * 5. On success the session is handed out only for a customer account; anything that fails
+ * 5. On success the session is handed out only to a customer or partner; anything that fails
  *    after the check revokes the new session.
  */
 export async function verifyOtp(
@@ -239,15 +284,16 @@ export async function verifyOtp(
       await store.clearAttempts(key);
       const profile = await store.getProfile(result.userId);
       if (!profile) throw new Error('verified phone account has no profile');
-      const refused = refusePhoneSignIn(profile);
-      if (refused) throw refused;
+      if (profile.role === 'admin') throw staffRefused();
+      const partner = await partnerOf(store, profile);
       const isNew = await store.markPhoneVerified(digits);
       return {
         session,
         user: { id: result.userId, phone },
         profile,
+        ...(partner ? { partner: partnerView(partner) } : {}),
         is_new_user: isNew,
-        next_step: nextStepFor(profile),
+        next_step: nextStepFor(profile, partner),
       };
     } catch (e) {
       // No half sign-in: the new session must not stay usable.

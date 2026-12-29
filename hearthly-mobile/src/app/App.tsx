@@ -32,7 +32,7 @@ export default function App() {
   useEffect(() => {
     if (ready && getAuthState().status === 'signedIn') {
       fetchMe()
-        .then(me => setProfile(me.profile))
+        .then(me => setProfile(me.profile, me.partner))
         .catch(() => {});
     }
   }, [ready]);

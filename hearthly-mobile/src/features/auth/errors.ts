@@ -60,6 +60,8 @@ export function authErrorMessage(e: unknown, t: TFunction, lang: Lang): string {
     case 'FORBIDDEN':
       return d.reason === 'partner_account'
         ? t('phone.partnerAccount')
+        : d.reason === 'customer_account'
+        ? t('phone.customerAccount')
         : t('phone.notAllowed');
     default:
       return t('errors.generic');

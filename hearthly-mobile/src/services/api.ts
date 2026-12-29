@@ -21,6 +21,7 @@ export const isApiError = (e: unknown): e is ApiError => e instanceof ApiError;
 
 export type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  /** Sent as JSON, or as multipart/form-data when it is a FormData (photos). */
   body?: unknown;
   /** Bearer access token. */
   token?: string | null;
@@ -42,7 +43,9 @@ export async function apiRequest<T>(
     throw new ApiError(0, 'CONFIG_ERROR', 'API_URL is not set in this build.');
   }
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (opts.body !== undefined) {
+  const form = opts.body instanceof FormData ? opts.body : null;
+  // For a form, fetch sets the content type itself (it holds the boundary).
+  if (opts.body !== undefined && !form) {
     headers['Content-Type'] = 'application/json';
   }
   if (opts.token) {
@@ -58,7 +61,9 @@ export async function apiRequest<T>(
     res = await fetch(`${env.apiUrl}${path}`, {
       method: opts.method ?? 'GET',
       headers,
-      body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+      body:
+        form ??
+        (opts.body === undefined ? undefined : JSON.stringify(opts.body)),
       signal: controller.signal,
     });
   } catch {

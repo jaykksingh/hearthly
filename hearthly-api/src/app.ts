@@ -15,6 +15,7 @@ import { adminRouter } from './modules/admin/routes.js';
 import { authRouter } from './modules/auth/routes.js';
 import { health } from './modules/health/routes.js';
 import { onboardingRouter } from './modules/onboarding/routes.js';
+import { partnerRouter } from './modules/partner/routes.js';
 
 /**
  * Request pipeline (PLT-FND-05): request id -> security headers -> access log -> CORS ->
@@ -47,6 +48,7 @@ export function createApp(deps: AppDeps) {
   v1.get('/health', health);
   v1.use('/auth', authRouter(deps));
   v1.use('/onboarding', onboardingRouter(deps));
+  v1.use('/partner', partnerRouter(deps));
   v1.use('/admin', adminRouter(deps));
   app.use('/api/v1', v1);
 

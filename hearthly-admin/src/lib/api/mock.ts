@@ -871,7 +871,7 @@ export async function handleMock(
         );
       row.status = "approved";
       row.helperOnly = row.skill !== "passed";
-      return undefined;
+      return detailOf(row);
     }
     if (method === "POST" && action === "reject") {
       if (
@@ -885,7 +885,7 @@ export async function handleMock(
           "Could not send the SMS.",
         );
       row.status = "not_approved";
-      return undefined;
+      return detailOf(row);
     }
     if (method === "POST" && action === "request-document") {
       const docs = ["aadhaar", "selfie", "upi", "police_form", "other"];
@@ -900,7 +900,7 @@ export async function handleMock(
     if (method === "PATCH" && action === "checks") {
       if (b.police) row.police = b.police as CheckStatus;
       if (b.skill_test) row.skill = b.skill_test as CheckStatus;
-      return undefined;
+      return detailOf(row);
     }
   }
 

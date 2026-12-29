@@ -25,22 +25,43 @@ import type { PartnerStackParamList } from '@/types';
 import SosButton from '../sos/SosButton';
 import { formatSlotStart, locationText } from '../jobs/format';
 import { useCountdown } from '../jobs/hooks';
-import { partnerHome as home, partnerProfile as p } from '../data';
+import { usePartner } from '@/features/auth/session';
+import { setOnline as saveOnline } from '../api';
+import { partnerHome as home, partnerProfile as sample } from '../data';
+import { partnerErrorMessage } from '../errors';
 import type { Offer } from '../types';
 
 type Nav = NativeStackNavigationProp<PartnerStackParamList>;
 
-/** P07: greeting, online toggle with radius, today, next job and live offers. */
+/**
+ * P07: greeting, online toggle (saved by the API, approved workers only) with
+ * radius, today, next job and live offers.
+ */
 export default function PartnerHomeScreen() {
   const { t } = useTranslation();
   const { lang, tx } = useLang();
   const nav = useNavigation<Nav>();
-  const [online, setOnline] = useState(p.online);
-  const [offers, setOffers] = useState<Offer[]>(home.offers);
+  const live = usePartner();
+  const p = live ?? sample;
+  /** The position asked for while the API answers. */
+  const [asked, setAsked] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const online = asked ?? p.online;
+  // Offers and today's numbers are still sample data (they come with bookings).
+  const [open, setOffers] = useState<Offer[]>(home.offers);
+  const offers = online ? open : [];
 
-  const toggle = (next: boolean) => {
-    setOnline(next);
-    setOffers(next ? home.offers : []);
+  const toggle = async (next: boolean) => {
+    setAsked(next);
+    setError(null);
+    try {
+      await saveOnline(next);
+    } catch (e) {
+      setError(partnerErrorMessage(e, t, t('partner.home.failed')));
+    } finally {
+      // Back to what the API has, also after a failure.
+      setAsked(null);
+    }
   };
 
   const onAccept = (offer: Offer) => {
@@ -87,11 +108,15 @@ export default function PartnerHomeScreen() {
             accessibilityLabel={t('partnerJobs.home.toggleLabel')}
             value={online}
             onValueChange={toggle}
+            disabled={asked !== null}
             trackColor={{ false: colors.border, true: colors.leaf }}
             thumbColor={colors.white}
             testID="online-toggle"
           />
         </View>
+        {error ? (
+          <Banner tone="danger" message={error} testID="online-error" />
+        ) : null}
         {online ? (
           <View style={styles.cover}>
             <Icon name="verified" size={18} color={colors.leafText} />

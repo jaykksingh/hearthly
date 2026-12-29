@@ -22,12 +22,21 @@ const PartnerAppPlain = withHeaderTone('plain', PartnerStack);
 
 /**
  * Where the app opens (CUS-AUTH-01/06/07): a customer signed in on this phone
- * goes straight to Home, or to onboarding if they have not given a name yet;
- * everyone else starts on Welcome.
+ * goes straight to Home, or to onboarding if they have not given a name yet; a
+ * partner goes to Home once approved, else to their application; everyone else
+ * starts on Welcome.
  */
 export function initialRouteFor(auth: AuthState): keyof RootStackParamList {
   if (auth.status !== 'signedIn') {
     return 'Auth';
+  }
+  if (auth.profile.role === 'partner') {
+    const status = auth.partner?.status ?? 'draft';
+    return status === 'approved'
+      ? 'PartnerApp'
+      : status === 'draft'
+      ? 'PartnerOnboarding'
+      : 'PartnerReview';
   }
   return auth.profile.full_name ? 'CustomerApp' : 'CustomerOnboarding';
 }
@@ -41,8 +50,8 @@ export function initialRouteFor(auth: AuthState): keyof RootStackParamList {
  *   Auth (Welcome) -> partner: PartnerLanguage -> PartnerPhoneOtp ->
  *   PartnerOnboarding (Trade -> Identity -> Upi) -> PartnerReview -> PartnerApp
  *
- * Customer sign-in and onboarding use hearthly-api; the partner flow is still
- * static. See `flow.ts` for the helpers screens call.
+ * Sign-in and onboarding use hearthly-api on both sides; the apps behind them
+ * still show sample data. See `flow.ts` for the helpers screens call.
  */
 export default function RootNavigator() {
   // Decided once, when the app opens (App restores the session first).

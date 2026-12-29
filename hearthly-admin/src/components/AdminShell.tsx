@@ -15,21 +15,24 @@ import { SignOutButton } from "@/components/SignOutButton";
 import { Banner } from "@/components/ui/Banner";
 import { canAccess, lockedRoutes, staffRoleLabel } from "@/lib/access";
 import { openDisputes } from "@/features/disputes/data";
-import { verificationQueue } from "@/features/verification/data";
 import { useAppDispatch, useAppSelector } from "@/store";
-import { apiErrorMessage, useGetMeQuery } from "@/store/api";
+import {
+  apiErrorMessage,
+  useGetMeQuery,
+  useListVerificationQuery,
+} from "@/store/api";
 import { sessionEnded } from "@/store/sessionSlice";
 
 /** setTimeout cannot wait longer than this (about 24.8 days). */
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
 /**
- * Sidebar count badges. Verification and disputes are still on static data (their API
- * routes come in a later task), so the counts come from that data too.
+ * Sidebar count badges. Verification is the API's total (none until it is known). Disputes
+ * are still on static data (their API routes come in a later task).
  */
-export function navCounts(): Record<string, number> {
+export function navCounts(verification?: number): Record<string, number> {
   return {
-    "/verification": verificationQueue.length,
+    ...(verification === undefined ? {} : { "/verification": verification }),
     "/disputes": openDisputes().length,
   };
 }
@@ -72,9 +75,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(id);
   }, [sessionWindow, dispatch]);
   const data = ending ? undefined : me.data;
+  // Every decision in the queue refreshes this total too (same cache tag).
+  const queue = useListVerificationQuery(
+    { page: 1, page_size: 1 },
+    {
+      skip: !data || !canAccess(data.staff_role, "/verification", data.access),
+    },
+  );
   // Badges only for areas the role can open.
   const counts = Object.fromEntries(
-    Object.entries(navCounts()).filter(
+    Object.entries(navCounts(queue.data?.total)).filter(
       ([href]) => data && canAccess(data.staff_role, href, data.access),
     ),
   );

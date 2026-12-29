@@ -2,7 +2,7 @@
 
 React Native app for Hearthly, an India home-services marketplace. One codebase hosts two role-based experiences: **customer** (book services) and **partner** (service professionals). 
 
-> **Customer sign-in and onboarding use hearthly-api; everything else is still UI-only.** Phone + OTP sign-in, the Name and Address onboarding, the saved session and log out call the API (CUS-AUTH, Task 2). The rest of the app (home, booking, account, the whole partner flow) still runs on static dummy data (`src/features/<area>/data.ts`). There is no Supabase client or key in the app. Push (FCM) is set up and gets a token after sign-in, but the token is not registered with the API yet (Task 4).
+> **Sign-in and onboarding use hearthly-api, for customers and partners; everything else is still UI-only.** Phone + OTP sign-in, the customer's Name and Address, the partner's application (trade, Aadhaar, selfie, police consent, UPI, review status), the partner's online switch, the saved session and log out call the API. The rest of the app (home, booking, account, partner offers, jobs, earnings and profile) still runs on static dummy data (`src/features/<area>/data.ts`). There is no Supabase client or key in the app. Push (FCM) is set up and gets a token after sign-in, but the token is not registered with the API yet (Task 4).
 
 Related folders: [hearthly-api](../hearthly-api) and [hearthly-admin](../hearthly-admin).
 
@@ -64,7 +64,7 @@ npm run start:staging     # Metro with the right env (run first if you launch fr
 
 iOS pods use dynamic linkage (`use_frameworks! :linkage => :dynamic`) because react-native-firebase resolves Firebase through SwiftPM.
 
-CI builds the staging debug APK (`android-staging-apk`). To give it real Firebase config:
+CI builds the staging debug APK (`android-staging-apk` in `.github/workflows/mobile-apk.yml`) when this folder changed. To give it real Firebase config:
 
 ```sh
 base64 -i ~/.secrets/hearthly/firebase/staging/google-services.json | gh secret set GOOGLE_SERVICES_STAGING_B64 --repo <owner>/<repo>
@@ -103,15 +103,15 @@ Import with the `@/*` alias (`src/*`). State is local to each screen (`useState`
 - `src/features/auth/session.ts`: the session store (module-level, `useAuth()` hook). It is restored before the first screen, so a signed-in customer opens on Home (or on Name if they have no name yet). The access token is renewed through `POST /auth/refresh` when it has under a minute left and once after a 401. Renewal works as a queue: only one refresh runs at a time; every request that gets a 401, or starts, while it runs waits for it (never going out with the old token) and is then sent again with the new access token. A 401 that comes back after the renewal already finished is retried with the newest token, without a second refresh (the rotated refresh token is never used twice). A refused renewal (401), or a 401 for a brand new token, signs the app out to Welcome, which says why (session ended, logged out on another phone, signed out for safety, or this phone could not keep the session). A 429, 503 or no network keeps the session; after a 429 the app waits the time the API asked before renewing again.
 - Saving a renewed session: the rotated refresh token is written before the waiting requests go on. If the Keychain/Keystore refuses, the session stays in memory (requests keep working), a marker without any secret (`hearthly.session.unsaved` in AsyncStorage) is set, and the write is tried again after 2 s, 10 s and 60 s, before the next request, and when the app goes to the background. An item that cannot even be read any more (an invalidated Android Keystore key) is replaced by a clean one; a readable one is never deleted. If the app still closes first, the next launch knows the saved session is out of date and, if the API refuses it, Welcome explains.
 - `src/features/auth/secureStore.ts`: the tokens (and the profile with them) are kept only in the **iOS Keychain** (`AfterFirstUnlockThisDeviceOnly`: not backed up, never moved to another phone) and the **Android Keystore** (AES-GCM, key in the Keystore), through `react-native-keychain`. Never in AsyncStorage: a session an older build saved there is moved on first launch and the copy deleted. iOS keeps Keychain items after the app is deleted, so a fresh install (no `hearthly.installed.v1` marker in AsyncStorage) clears any leftover session instead of signing in with it. If the Keychain refuses a write, nothing is written elsewhere; the person signs in again next launch.
-- `src/features/auth/api.ts`: `POST /auth/otp`, `POST /auth/otp/verify`, `GET /auth/me`, `POST /onboarding/customer`. `errors.ts` turns the API's error codes into English or Hindi text.
+- `src/features/auth/api.ts`: `POST /auth/otp`, `POST /auth/otp/verify`, `GET /auth/me`, `POST /onboarding/customer`. `useOtpSignIn.ts` is the OTP step both sign-in screens share. The partner application calls are in `src/features/partner/api.ts`; each answer is kept with the session (`usePartner()`). `errors.ts` turns the API's error codes into English or Hindi text.
 
 ## Navigation flow
 
 `RootNavigator` starts on Welcome, Home or Name depending on the saved session (`initialRouteFor`).
 
 - **Customer:** Welcome -> Phone (sends the code) -> OTP (checked by the API; wrong code shows tries left; five lock the number for 15 minutes, and the screen counts down to the unlock time with no resend or code entry until then) -> new number: Name -> Address (saved in one call) -> `navigation.reset` into CustomerApp (tabs + booking screens); returning number: straight to CustomerApp.
-- **Partner** (link on the Phone screen): Language -> Phone + OTP (any 6 digits) -> Trade -> Identity (KYC) -> UPI -> Under review (tap "Check status" to see Approved) -> `reset` into PartnerApp.
-- **Log out** (Account / Profile, after a confirm) clears the session on the phone, ends it on the API and resets to Welcome; Back on Name signs out too. The partner Review screen's log out is still static.
+- **Partner** (link on the Phone screen): Language -> Phone + OTP (checked by the API, same rules as customers) -> Trade -> Identity (KYC) -> UPI -> Under review. "Check status" asks the API; once staff approve, "Go to Home" resets into PartnerApp. Not approved shows the reason and "Fix and send again". A returning partner opens where the application stands (`resetAfterSignIn`, `initialRouteFor`). With a stub API the DigiLocker page does not exist, so nothing opens: tap "I am back from DigiLocker".
+- **Log out** (Account / Profile, after a confirm) clears the session on the phone, ends it on the API and resets to Welcome; Back on Name signs out too.
 - Outside sign-in and onboarding, buttons that will call the API just navigate or update local UI state (for example "finding a worker" is a fake progress timer). The Account tab still shows the sample customer.
 
 `src/navigation/flow.ts` holds the `go*` / `reset*` helpers (they use the navigation container ref, so any screen can call them).

@@ -1,8 +1,20 @@
-name: CI
+name: Admin
+# Runs for every pull request (no path filter), so each job can be a required check on main.
 on:
   push:
     branches: [main, development]
   pull_request:
+concurrency:
+  group: admin-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: hearthly-admin
+
 jobs:
   ci:
     runs-on: ubuntu-latest
@@ -14,6 +26,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: hearthly-admin/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck

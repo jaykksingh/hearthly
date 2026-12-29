@@ -14,6 +14,12 @@ import {
   type CreateInviteOutcome,
   type CustomerOnboarding,
   type OtpSendReservation,
+  PARTNER_EDITABLE,
+  type PartnerReview,
+  type PartnerReviewOutcome,
+  type PartnerRow,
+  type QueueStatus,
+  type VerificationSubject,
   type Setting,
   type StaffInvite,
   type StaffInviteStatus,
@@ -34,6 +40,20 @@ import {
 
 const PROFILE_COLUMNS =
   'id, phone, email, full_name, avatar_url, role, preferred_language, created_at, updated_at';
+
+const PARTNER_COLUMNS =
+  'user_id, trade, experience_years, work_area, referral_code, kyc_name, aadhaar_last4, aadhaar_reference, aadhaar_status, selfie_path, selfie_status, police_consent_at, police_status, skill_test_status, upi_id, upi_name, upi_status, status, review_reason, helper_only, online, submitted_at, approved_at, created_at, updated_at';
+
+const SELFIES = 'kyc-selfies';
+
+const auditJson = (audit: AuditEntry) => ({
+  actor_id: audit.actor_id,
+  action: audit.action,
+  target_type: audit.target_type ?? null,
+  target_id: audit.target_id ?? null,
+  metadata: audit.metadata ?? {},
+  ip: audit.ip ?? null,
+});
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -404,6 +424,152 @@ export class SupabaseStore implements Store {
   }
 
   // ---- Settings -------------------------------------------------------------------------
+  // ---- Partner onboarding and verification ----------------------------------------------
+  async getPartner(userId: string): Promise<PartnerRow | null> {
+    const { data, error } = await this.db
+      .from('partner_profiles')
+      .select(PARTNER_COLUMNS)
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) fail('getPartner', error);
+    return (data as PartnerRow | null) ?? null;
+  }
+
+  async phoneVerified(digits: string): Promise<boolean> {
+    const { data, error } = await this.db
+      .from('otp_attempts')
+      .select('verified_at')
+      .eq('phone', digits)
+      .maybeSingle();
+    if (error) fail('phoneVerified', error);
+    return Boolean((data as { verified_at: string | null } | null)?.verified_at);
+  }
+
+  async switchUnusedRole(userId: string, role: 'customer' | 'partner'): Promise<boolean> {
+    const { data, error } = await this.db.rpc('switch_unused_role', {
+      p_user_id: userId,
+      p_role: role,
+    });
+    if (error) fail('switchUnusedRole', error);
+    return data === true;
+  }
+
+  async updatePartner(userId: string, patch: Partial<PartnerRow>): Promise<PartnerRow | null> {
+    const { data, error } = await this.db
+      .from('partner_profiles')
+      .update(patch)
+      .eq('user_id', userId)
+      .in('status', [...PARTNER_EDITABLE])
+      .select(PARTNER_COLUMNS)
+      .maybeSingle();
+    if (error) fail('updatePartner', error);
+    return (data as PartnerRow | null) ?? null;
+  }
+
+  async startAadhaar(userId: string, state: string, expiresAt: Date): Promise<boolean> {
+    const { data, error } = await this.db
+      .from('partner_profiles')
+      .update({ aadhaar_state: state, aadhaar_state_expires_at: expiresAt.toISOString() })
+      .eq('user_id', userId)
+      .in('status', [...PARTNER_EDITABLE])
+      .select('user_id');
+    if (error) fail('startAadhaar', error);
+    return (data ?? []).length > 0;
+  }
+
+  async consumeAadhaarState(userId: string, state: string, now: Date): Promise<boolean> {
+    const { data, error } = await this.db
+      .from('partner_profiles')
+      .update({ aadhaar_state: null, aadhaar_state_expires_at: null })
+      .eq('user_id', userId)
+      .eq('aadhaar_state', state)
+      .gt('aadhaar_state_expires_at', now.toISOString())
+      .select('user_id');
+    if (error) fail('consumeAadhaarState', error);
+    return (data ?? []).length > 0;
+  }
+
+  async setNameIfMissing(userId: string, fullName: string): Promise<void> {
+    const { error } = await this.db
+      .from('profiles')
+      .update({ full_name: fullName })
+      .eq('id', userId)
+      .is('full_name', null);
+    if (error) fail('setNameIfMissing', error);
+  }
+
+  async setPartnerOnline(userId: string, online: boolean): Promise<PartnerRow | null> {
+    const { data, error } = await this.db
+      .from('partner_profiles')
+      .update({ online })
+      .eq('user_id', userId)
+      .eq('status', 'approved')
+      .select(PARTNER_COLUMNS)
+      .maybeSingle();
+    if (error) fail('setPartnerOnline', error);
+    return (data as PartnerRow | null) ?? null;
+  }
+
+  async saveSelfie(path: string, photo: Buffer, contentType: string): Promise<void> {
+    const { error } = await this.db.storage.from(SELFIES).upload(path, photo, { contentType });
+    if (error) fail('saveSelfie', error);
+  }
+
+  private async selfiesOf(userId: string): Promise<string[]> {
+    const { data, error } = await this.db.storage.from(SELFIES).list(userId, { limit: 1000 });
+    if (error) fail('list selfies', error);
+    return (data ?? []).map((f) => `${userId}/${f.name}`);
+  }
+
+  async selfieExists(path: string): Promise<boolean> {
+    return (await this.selfiesOf(path.split('/')[0])).includes(path);
+  }
+
+  async deleteOtherSelfies(userId: string, keepPath: string): Promise<void> {
+    const old = (await this.selfiesOf(userId)).filter((p) => p !== keepPath);
+    if (old.length === 0) return;
+    const { error } = await this.db.storage.from(SELFIES).remove(old);
+    if (error) fail('deleteOtherSelfies', error);
+  }
+
+  async listVerification(query: {
+    status?: QueueStatus;
+    q?: string;
+    page: number;
+    page_size: number;
+  }): Promise<{ items: VerificationSubject[]; total: number }> {
+    const { data, error } = await this.db.rpc('verification_queue', {
+      p_status: query.status ?? null,
+      p_q: query.q ?? null,
+      p_limit: query.page_size,
+      p_offset: (query.page - 1) * query.page_size,
+    });
+    if (error) fail('listVerification', error);
+    return data as { items: VerificationSubject[]; total: number };
+  }
+
+  async getVerification(userId: string): Promise<VerificationSubject | null> {
+    const { data, error } = await this.db.rpc('verification_subject', { p_user_id: userId });
+    if (error) fail('getVerification', error);
+    return (data as VerificationSubject | null) ?? null;
+  }
+
+  async reviewPartner(
+    userId: string,
+    review: PartnerReview,
+    audit: AuditEntry & { actor_id: string },
+  ): Promise<PartnerReviewOutcome> {
+    const { action, ...input } = review;
+    const { data, error } = await this.db.rpc('review_partner', {
+      p_user_id: userId,
+      p_action: action,
+      p_input: input,
+      p_audit: auditJson(audit),
+    });
+    if (error) fail('reviewPartner', error);
+    return data as PartnerReviewOutcome;
+  }
+
   async getSetting(key: string): Promise<Setting | null> {
     const { data, error } = await this.db
       .from('settings')
@@ -485,14 +651,7 @@ export class SupabaseStore implements Store {
       p_invite_id: inviteId,
       p_user_id: userId,
       p_full_name: fullName,
-      p_audit: {
-        actor_id: audit.actor_id,
-        action: audit.action,
-        target_type: audit.target_type ?? null,
-        target_id: audit.target_id ?? null,
-        metadata: audit.metadata ?? {},
-        ip: audit.ip ?? null,
-      },
+      p_audit: auditJson(audit),
     });
     if (error) fail('completeStaffInvite', error);
     return data === true;

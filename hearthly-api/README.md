@@ -11,8 +11,10 @@ Backend for **Hearthly**, a home-services marketplace connecting households with
 
 The API implements `hearthly-docs/docs/API_CONTRACT_M1.md`. Built so far: the M0 foundation
 (PLT-FND), admin sign-in (API-AUTH-08), customer phone sign-in and onboarding (API-AUTH-01 to
-04), staff invites and roles (ADM-STF-02/03) and the audit log reader (ADM-AUD). Partner
-onboarding, KYC and the verification queue are next.
+04), partner sign-in, onboarding and KYC (API-AUTH-05 to 07), the worker verification queue
+(ADM-VER), staff invites and roles (ADM-STF-02/03) and the audit log reader (ADM-AUD). Signing
+workers up at field camps (PAR-ONB-05) is not built, and DigiLocker, face match, UPI and SMS
+are stubs until vendors are chosen.
 
 ## What's here
 
@@ -46,34 +48,39 @@ tests/integration/        integration suite against the local Supabase stack
 
 ## Endpoints (so far)
 
-| Method and path                              | Auth                               | Notes                                                                                                                                                   |
-| -------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/health`                         | public                             | `{ data: { status, service, timestamp } }`; `/health` alias                                                                                             |
-| `POST /api/v1/admin/auth/sign-in`            | public                             | aal1 session. 5 wrong passwords lock for 15 minutes                                                                                                     |
-| `POST /api/v1/admin/auth/refresh`            | public (refresh token)             | Refuses people who are no longer admin staff                                                                                                            |
-| `GET /api/v1/admin/auth/mfa`                 | admin + staff role, aal1 is enough | `{ enrolled }`                                                                                                                                          |
-| `POST /api/v1/admin/auth/mfa/enrol`          | admin + staff role, aal1 is enough | Idempotent: the same pending authenticator until it expires (15 min)                                                                                    |
-| `POST /api/v1/admin/auth/mfa/verify`         | admin + staff role, aal1 is enough | aal2 session, issued only after the audit entry is written. 5 wrong codes lock for 15 minutes                                                           |
-| `POST /api/v1/admin/auth/sign-out`           | any signed-in user                 | Audits and signs the person out everywhere (every device); 204                                                                                          |
-| `GET /api/v1/admin/auth/session/events`      | admin + staff role, aal2           | Server-Sent Events: `ended` as soon as the session is over (signed out elsewhere, MFA reset, staff role removed, time limit)                            |
-| `POST /api/v1/auth/otp`                      | public                             | Mobile: sends a sign-in code (creates the customer account for a new number). 30 s between codes, 5 an hour per number; staff and partner numbers 403   |
-| `POST /api/v1/auth/otp/verify`               | public                             | Mobile: session, profile, `is_new_user`, `next_step`. 5 wrong codes lock the number for 15 minutes; `OTP_EXPIRED` with no code in the last 10 minutes   |
-| `GET /api/v1/auth/me`                        | any signed-in user                 | id, phone, email, profile (`staff_role` for staff)                                                                                                      |
-| `POST /api/v1/onboarding/customer`           | customer                           | name, optional email and referral code, default address in one transaction; idempotent; 201                                                             |
-| `POST /api/v1/auth/refresh`                  | public (refresh token)             | Mobile: renews a session (the app never calls Supabase). 401 only when the refresh token is gone; a Supabase 429 or outage is 429 / 503                 |
-| `POST /api/v1/auth/sign-out`                 | any signed-in user                 | Mobile: ends this device's session; 204                                                                                                                 |
-| `GET /api/v1/admin/me`                       | admin, aal2                        | profile, staff role, landing, access list, `session` (`started_at`, `ends_at`, `max_hours`)                                                             |
-| `GET /api/v1/admin/staff`                    | super_admin, aal2                  | staff with `mfa_enrolled`                                                                                                                               |
-| `POST /api/v1/admin/staff/:userId/mfa-reset` | super_admin, aal2                  | deletes the person's TOTP factors and signs them out everywhere; 204. Own account: `403 CANNOT_RESET_OWN_MFA`; no authenticator: `409 MFA_NOT_ENROLLED` |
-| `PATCH /api/v1/admin/staff/:userId`          | super_admin, aal2                  | `{ staff_role }`: changes the role and signs the person out everywhere (`role_changed`). Own account: `403 CANNOT_CHANGE_OWN_ROLE`                      |
-| `GET /api/v1/admin/staff/invites`            | super_admin, aal2                  | open invites, newest first, with `expired`                                                                                                              |
-| `POST /api/v1/admin/staff/invites`           | super_admin, aal2                  | `{ email, staff_role }`: emails a one-time link (7 days); 201. `ALREADY_STAFF`, `EMAIL_IN_USE`, `INVITE_PENDING` 409                                    |
-| `DELETE /api/v1/admin/staff/invites/:id`     | super_admin, aal2                  | revokes an open invite; 204                                                                                                                             |
-| `GET /api/v1/admin/staff/two-step-policy`    | super_admin, aal2                  | the two-step deadline (`required_by`, who set it, when); `GET /admin/staff` also gives `mfa_required_by` per person                                     |
-| `PUT /api/v1/admin/staff/two-step-policy`    | super_admin, aal2                  | `{ required_by: "YYYY-MM-DD" \| null }`: today or later (IST), or null to remove; stored in `settings`, audited                                         |
-| `POST /api/v1/admin/auth/invite/lookup`      | public (invite token)              | who is invited, as what, until when. `404 INVITE_INVALID` with `details.status`                                                                         |
-| `POST /api/v1/admin/auth/invite/accept`      | public (invite token)              | `{ token, full_name, password }`: creates the staff account (no session: the person signs in next); 201                                                 |
-| `GET /api/v1/admin/audit-logs`               | super_admin, aal2                  | newest first, with names; filters `actor_id`, `action`, `target_type`, `target_id`, `from`, `to`; paged                                                 |
+| Method and path                                  | Auth                               | Notes                                                                                                                                                                              |
+| ------------------------------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/health`                             | public                             | `{ data: { status, service, timestamp } }`; `/health` alias                                                                                                                        |
+| `POST /api/v1/admin/auth/sign-in`                | public                             | aal1 session. 5 wrong passwords lock for 15 minutes                                                                                                                                |
+| `POST /api/v1/admin/auth/refresh`                | public (refresh token)             | Refuses people who are no longer admin staff                                                                                                                                       |
+| `GET /api/v1/admin/auth/mfa`                     | admin + staff role, aal1 is enough | `{ enrolled }`                                                                                                                                                                     |
+| `POST /api/v1/admin/auth/mfa/enrol`              | admin + staff role, aal1 is enough | Idempotent: the same pending authenticator until it expires (15 min)                                                                                                               |
+| `POST /api/v1/admin/auth/mfa/verify`             | admin + staff role, aal1 is enough | aal2 session, issued only after the audit entry is written. 5 wrong codes lock for 15 minutes                                                                                      |
+| `POST /api/v1/admin/auth/sign-out`               | any signed-in user                 | Audits and signs the person out everywhere (every device); 204                                                                                                                     |
+| `GET /api/v1/admin/auth/session/events`          | admin + staff role, aal2           | Server-Sent Events: `ended` as soon as the session is over (signed out elsewhere, MFA reset, staff role removed, time limit)                                                       |
+| `POST /api/v1/auth/otp`                          | public                             | Mobile: sends a sign-in code (creates the customer or partner account for a new number). 30 s between codes, 5 an hour per number; staff numbers and numbers of the other role 403 |
+| `POST /api/v1/auth/otp/verify`                   | public                             | Mobile: session, profile, `partner`, `is_new_user`, `next_step`. 5 wrong codes lock the number for 15 minutes; `OTP_EXPIRED` with no code in the last 10 minutes                   |
+| `GET /api/v1/auth/me`                            | any signed-in user                 | id, phone, email, profile (`partner` for partners, `staff_role` for staff)                                                                                                         |
+| `POST /api/v1/onboarding/customer`               | customer                           | name, optional email and referral code, default address in one transaction; idempotent; 201                                                                                        |
+| `GET /api/v1/partner/me`                         | partner                            | the worker's application                                                                                                                                                           |
+| `/api/v1/partner/onboarding/*`, `/kyc/*`, `/upi` | partner                            | trade, Aadhaar (DigiLocker), selfie upload and match, police consent, UPI name check, submit; only while `draft` or `not_approved`                                                 |
+| `POST /api/v1/partner/online`                    | partner, approved                  | `{ online }`                                                                                                                                                                       |
+| `GET /api/v1/admin/verification`                 | super_admin, verification, aal2    | applications under review, oldest first; filters `status`, `q`; paged. `/:userId` gives the checks                                                                                 |
+| `/api/v1/admin/verification/:userId/*`           | super_admin, verification, aal2    | `approve`, `reject`, `request-document`, `chase-police` (POST) and `checks` (PATCH); each is audited in the same transaction                                                       |
+| `POST /api/v1/auth/refresh`                      | public (refresh token)             | Mobile: renews a session (the app never calls Supabase). 401 only when the refresh token is gone; a Supabase 429 or outage is 429 / 503                                            |
+| `POST /api/v1/auth/sign-out`                     | any signed-in user                 | Mobile: ends this device's session; 204                                                                                                                                            |
+| `GET /api/v1/admin/me`                           | admin, aal2                        | profile, staff role, landing, access list, `session` (`started_at`, `ends_at`, `max_hours`)                                                                                        |
+| `GET /api/v1/admin/staff`                        | super_admin, aal2                  | staff with `mfa_enrolled`                                                                                                                                                          |
+| `POST /api/v1/admin/staff/:userId/mfa-reset`     | super_admin, aal2                  | deletes the person's TOTP factors and signs them out everywhere; 204. Own account: `403 CANNOT_RESET_OWN_MFA`; no authenticator: `409 MFA_NOT_ENROLLED`                            |
+| `PATCH /api/v1/admin/staff/:userId`              | super_admin, aal2                  | `{ staff_role }`: changes the role and signs the person out everywhere (`role_changed`). Own account: `403 CANNOT_CHANGE_OWN_ROLE`                                                 |
+| `GET /api/v1/admin/staff/invites`                | super_admin, aal2                  | open invites, newest first, with `expired`                                                                                                                                         |
+| `POST /api/v1/admin/staff/invites`               | super_admin, aal2                  | `{ email, staff_role }`: emails a one-time link (7 days); 201. `ALREADY_STAFF`, `EMAIL_IN_USE`, `INVITE_PENDING` 409                                                               |
+| `DELETE /api/v1/admin/staff/invites/:id`         | super_admin, aal2                  | revokes an open invite; 204                                                                                                                                                        |
+| `GET /api/v1/admin/staff/two-step-policy`        | super_admin, aal2                  | the two-step deadline (`required_by`, who set it, when); `GET /admin/staff` also gives `mfa_required_by` per person                                                                |
+| `PUT /api/v1/admin/staff/two-step-policy`        | super_admin, aal2                  | `{ required_by: "YYYY-MM-DD" \| null }`: today or later (IST), or null to remove; stored in `settings`, audited                                                                    |
+| `POST /api/v1/admin/auth/invite/lookup`          | public (invite token)              | who is invited, as what, until when. `404 INVITE_INVALID` with `details.status`                                                                                                    |
+| `POST /api/v1/admin/auth/invite/accept`          | public (invite token)              | `{ token, full_name, password }`: creates the staff account (no session: the person signs in next); 201                                                                            |
+| `GET /api/v1/admin/audit-logs`                   | super_admin, aal2                  | newest first, with names; filters `actor_id`, `action`, `target_type`, `target_id`, `from`, `to`; paged                                                                            |
 
 Every sign-in attempt on an existing account, every two-step outcome, sign-out, MFA reset,
 invite (sent, revoked, accepted) and role change is written to `audit_logs` (append-only: a trigger rejects UPDATE, DELETE and TRUNCATE even for the
@@ -205,7 +212,7 @@ minutes between two local runs; CI raises the limit for its own run only.
 
 ## CI
 
-`.github/workflows/ci.yml` runs on every pull request and on pushes to `main` and `development`:
+`.github/workflows/api.yml` (at the repository root) runs on every pull request and on pushes to `main` and `development`:
 
 - **build**: lint, format check, typecheck, unit tests, build.
 - **integration**: starts the local Supabase stack with the Supabase CLI (migrations + seed), then

@@ -22,18 +22,26 @@ export const actionLabel: Record<string, string> = {
   "admin.staff.invite_revoked": "Invite revoked",
   "admin.staff.invite_accepted": "Invite accepted",
   "admin.staff.role_changed": "Role changed",
+  "admin.verification.approved": "Worker approved",
+  "admin.verification.rejected": "Worker rejected",
+  "admin.verification.document_requested": "Document requested",
+  "admin.verification.police_chased": "Police check chased",
+  "admin.verification.checks_updated": "Worker checks updated",
 };
 
 export const labelFor = (action: string) => actionLabel[action] ?? action;
 
 export const actionTone = (a: string) =>
-  a === "admin.sign_in.success" || a === "admin.mfa_verified"
+  a === "admin.sign_in.success" ||
+  a === "admin.mfa_verified" ||
+  a === "admin.verification.approved"
     ? "success"
     : a.endsWith(".failed") ||
         a.endsWith("_failed") ||
         a.endsWith(".locked") ||
         a.endsWith("_locked") ||
-        a === "admin.staff.mfa_reset"
+        a === "admin.staff.mfa_reset" ||
+        a === "admin.verification.rejected"
       ? "danger"
       : a.startsWith("admin.staff.")
         ? "warning"
@@ -44,6 +52,30 @@ export const ENTITY_LABEL: Record<string, string> = {
   user: "Person",
   staff_invite: "Staff invite",
 };
+
+const DOCUMENT: Record<string, string> = {
+  aadhaar: "Aadhaar",
+  selfie: "Selfie",
+  upi: "UPI ID proof",
+  police_form: "Police verification form",
+  other: "Other document",
+};
+
+/** "Police: pending to passed", for each check the entry changed. */
+function checkChanges(m: Record<string, unknown>): string {
+  const from = (m.from ?? {}) as Record<string, string>;
+  const to = (m.to ?? {}) as Record<string, string>;
+  const words = (v?: string) => (v ?? "unknown").replace("_", " ");
+  return (
+    [
+      ["police", "Police"],
+      ["skill_test", "Skill test"],
+    ] as const
+  )
+    .filter(([key]) => to[key])
+    .map(([key, label]) => `${label}: ${words(from[key])} to ${words(to[key])}`)
+    .join(", ");
+}
 
 const roleName = (r: unknown) =>
   typeof r === "string" && r in staffRoleLabel
@@ -99,6 +131,18 @@ export function describe(e: AuditEntry): string {
           : "Signed out everywhere";
     case "admin.staff.mfa_reset":
       return "Lost phone: authenticator removed, signed out everywhere";
+    case "admin.verification.approved":
+      return m.helper_only
+        ? "Helper jobs only until the skill test passes"
+        : "All jobs";
+    case "admin.verification.rejected":
+      return String(m.reason ?? "");
+    case "admin.verification.document_requested": {
+      const what = DOCUMENT[String(m.document)] ?? String(m.document ?? "");
+      return m.note ? `${what}: ${m.note}` : what;
+    }
+    case "admin.verification.checks_updated":
+      return checkChanges(m);
     default:
       return "";
   }

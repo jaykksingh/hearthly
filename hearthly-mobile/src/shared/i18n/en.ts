@@ -469,7 +469,9 @@ export default {
     partnerBox: 'Looking for work, not workers?',
     partnerLink: 'Get Hearthly Partner',
     partnerAccount:
-      'This number is registered as a Hearthly Partner. Partner sign-in is not available in this app yet.',
+      'This number is registered as a Hearthly Partner. Use the partner link below to sign in.',
+    customerAccount:
+      'This number already has a customer account. Use another number to work with Hearthly.',
     notAllowed: 'This number cannot be used to sign in here.',
   },
   otp: {
@@ -981,6 +983,7 @@ export default {
       getOtp: 'Get OTP',
       referralLabel: 'Sent by a fellow worker?',
       referralPlaceholder: "Fellow worker's mobile number or code",
+      referralInvalid: 'Use only letters, digits and dashes.',
       next: 'Next',
     },
     trade: {
@@ -1028,7 +1031,7 @@ export default {
       cameraDenied:
         'Camera permission is off. Allow the camera in Settings to take your photo.',
       aadhaarReturn: 'I am back from DigiLocker',
-      shutter: 'Take photo',
+      aadhaarAgain: 'Do it again',
       retake: 'Retake',
       openSettings: 'Open Settings',
       policeTitle: 'Consent for police verification',
@@ -1094,6 +1097,7 @@ export default {
       notApprovedTitle: 'Not approved',
       reasonLabel: 'Reason',
       notApprovedHelp: 'Call the helpline if you think this is a mistake.',
+      fix: 'Fix and send again',
       refresh: 'Check status',
       refreshing: 'Checking…',
     },

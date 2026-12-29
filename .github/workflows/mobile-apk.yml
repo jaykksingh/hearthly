@@ -1,36 +1,25 @@
-name: CI
+name: Mobile APK
+# A 40-minute build, so only when the app or this file changed. Do not make it a required
+# check: a pull request that does not touch the app never starts it.
 on:
   push:
     branches: [main, development]
+    paths: [hearthly-mobile/**, .github/workflows/mobile-apk.yml]
   pull_request:
+    paths: [hearthly-mobile/**, .github/workflows/mobile-apk.yml]
 
-# Cancel superseded runs on the same ref.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: mobile-apk-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
-jobs:
-  check:
-    name: lint, type-check, test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Lint
-        run: npm run lint
-      - name: Type-check
-        run: npm run typecheck
-      - name: Test
-        run: npm test -- --ci
+defaults:
+  run:
+    working-directory: hearthly-mobile
 
+jobs:
   android-staging-apk:
     name: android staging debug APK
     runs-on: ubuntu-latest
@@ -44,6 +33,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: hearthly-mobile/package-lock.json
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -69,10 +59,10 @@ jobs:
             echo "GOOGLE_SERVICES_STAGING_B64 not set; building without Firebase"
           fi
       - name: Build stagingDebug APK
-        working-directory: android
+        working-directory: hearthly-mobile/android
         run: ./gradlew assembleStagingDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: hearthly-staging-debug-apk
-          path: android/app/build/outputs/apk/staging/debug/*.apk
+          path: hearthly-mobile/android/app/build/outputs/apk/staging/debug/*.apk
           if-no-files-found: error

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   AppText,
+  Banner,
   ChoiceChip,
   Icon,
   PrimaryButton,
@@ -12,26 +13,59 @@ import {
   TextField,
   Title,
 } from '@/shared/components';
+import { usePartner } from '@/features/auth/session';
 import { colors, radius, spacing } from '@/shared/theme';
 import type { PartnerOnboardingParamList, Trade } from '@/types';
 import { PartnerStepHeader } from '../PartnerStepHeader';
 import { partnerClip } from '../clips';
-import { EXPERIENCE, ExperienceId, TRADES } from '../trade';
+import { openIfAlreadySent, saveTrade } from '../api';
+import { partnerErrorMessage } from '../errors';
+import { EXPERIENCE, ExperienceId, experienceIdFor, TRADES } from '../trade';
 
-/** P03: trade, experience and work area. Nothing selected blocks Continue. */
+/**
+ * P03: trade, experience and work area. Nothing selected blocks Continue, which
+ * saves them (PUT /partner/onboarding/trade). Someone coming back finds what
+ * they saved before.
+ */
 export default function TradeScreen({
   navigation,
 }: NativeStackScreenProps<PartnerOnboardingParamList, 'Trade'>) {
   const { t } = useTranslation();
-  const [trade, setTrade] = useState<Trade | null>(null);
-  const [exp, setExp] = useState<ExperienceId | null>(null);
-  const [area, setArea] = useState('');
+  const saved = usePartner();
+  const [trade, setTrade] = useState<Trade | null>(saved?.trade ?? null);
+  const [exp, setExp] = useState<ExperienceId | null>(
+    experienceIdFor(saved?.experience_years ?? null),
+  );
+  const [area, setArea] = useState(saved?.work_area ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const ready = !!trade && !!exp && area.trim().length > 0;
 
-  const next = () => {
-    if (ready) {
+  const next = async () => {
+    if (!trade || !exp || !ready || saving) {
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const years = saved?.experience_years ?? null;
+    try {
+      await saveTrade({
+        trade,
+        // The same range as before keeps the exact number of years.
+        experience_years:
+          years !== null && experienceIdFor(years) === exp
+            ? years
+            : EXPERIENCE.find(e => e.id === exp)?.years ?? 0,
+        work_area: area.trim(),
+      });
       navigation.navigate('Identity');
+    } catch (e) {
+      if (!(await openIfAlreadySent(e))) {
+        setError(partnerErrorMessage(e, t, t('partner.trade.saveFailed')));
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -47,7 +81,9 @@ export default function TradeScreen({
             variant="partner"
             title={t('common.continue')}
             disabled={!ready}
+            loading={saving}
             onPress={next}
+            testID="trade-next"
           />
         </StickyFooter>
       }
@@ -112,7 +148,12 @@ export default function TradeScreen({
         value={area}
         onChangeText={setArea}
         autoCapitalize="words"
+        maxLength={120}
       />
+
+      {error ? (
+        <Banner tone="danger" message={error} testID="trade-error" />
+      ) : null}
     </Screen>
   );
 }

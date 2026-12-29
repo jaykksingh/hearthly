@@ -64,14 +64,37 @@ describe('POST /auth/otp (API-AUTH-01/02)', () => {
     expect(t.auth.smsSent).toEqual([]);
   });
 
-  it('only customer sign-up for now; admin is never accepted as a role', async () => {
+  it('partner sign-up creates a partner account with a draft application', async () => {
     const t = setup();
-    for (const role of ['partner', 'admin']) {
-      const res = await t.sendOtp({ phone: PHONE, role });
-      expect(res.status).toBe(400);
-      expect(res.body.error.code).toBe('VALIDATION_FAILED');
-    }
+    await t.sendOtp({ phone: PHONE, role: 'partner', referral_code: 'camp-7' }).expect(200);
+    const id = t.store.accountByPhone('919876543210')!;
+    expect(t.store.profiles.get(id)?.role).toBe('partner');
+    expect(t.store.partners.get(id)).toMatchObject({ status: 'draft', referral_code: 'CAMP-7' });
+  });
+
+  it('admin is never accepted as a role', async () => {
+    const t = setup();
+    const res = await t.sendOtp({ phone: PHONE, role: 'admin' });
+    expect(res.status).toBe(400);
+    expect(res.body.error.code).toBe('VALIDATION_FAILED');
     expect(t.auth.users.size).toBe(0);
+  });
+
+  it('a number nobody signed in with yet can still switch between customer and partner', async () => {
+    const t = setup();
+    await t.sendOtp({ phone: PHONE }).expect(200);
+    const id = t.store.accountByPhone('919876543210')!;
+    // Too soon for another code: the role must not change either.
+    await t.sendOtp({ phone: PHONE, role: 'partner' }).expect(429);
+    expect(t.store.profiles.get(id)?.role).toBe('customer');
+    t.clock.advance(31_000);
+    await t.sendOtp({ phone: PHONE, role: 'partner' }).expect(200);
+    expect(t.store.profiles.get(id)?.role).toBe('partner');
+    expect(t.store.partners.has(id)).toBe(true);
+    t.clock.advance(31_000);
+    await t.sendOtp({ phone: PHONE }).expect(200);
+    expect(t.store.profiles.get(id)?.role).toBe('customer');
+    expect(t.store.partners.has(id)).toBe(false);
   });
 
   it('blocks a resend for 30 seconds with retry_after_s', async () => {
@@ -103,17 +126,25 @@ describe('POST /auth/otp (API-AUTH-01/02)', () => {
     expect((await t.sendOtp()).status).toBe(200);
   });
 
-  it('refuses staff and partner numbers before anything is sent', async () => {
+  it('refuses staff numbers, and used numbers of the other role, before sending', async () => {
     const t = setup();
     t.addPhoneUser('+919800000001', { role: 'admin' });
     t.addPhoneUser('+919800000002', { role: 'partner' });
-    const admin = await t.sendOtp({ phone: '+919800000001' });
-    expect(admin.status).toBe(403);
-    expect(admin.body.error.details).toEqual({ reason: 'not_allowed' });
-    const partner = await t.sendOtp({ phone: '+919800000002' });
-    expect(partner.status).toBe(403);
-    expect(partner.body.error.details).toEqual({ reason: 'partner_account' });
+    t.addPhoneUser('+919800000003', { role: 'customer' });
+    await t.store.markPhoneVerified('919800000002');
+    await t.store.markPhoneVerified('919800000003');
+    const reasonFor = async (phone: string, role: string) => {
+      const res = await t.sendOtp({ phone, role });
+      expect(res.status).toBe(403);
+      return res.body.error.details;
+    };
+    for (const role of ['customer', 'partner']) {
+      expect(await reasonFor('+919800000001', role)).toEqual({ reason: 'not_allowed' });
+    }
+    expect(await reasonFor('+919800000002', 'customer')).toEqual({ reason: 'partner_account' });
+    expect(await reasonFor('+919800000003', 'partner')).toEqual({ reason: 'customer_account' });
     expect(t.auth.smsSent).toEqual([]);
+    await t.sendOtp({ phone: '+919800000002', role: 'partner' }).expect(200);
   });
 
   it('a failed send is given back, so the person can retry at once', async () => {

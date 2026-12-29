@@ -342,7 +342,7 @@ export const hearthlyApi = createApi({
       }),
       providesTags: (_r, _e, id) => [{ type: "Verification", id }],
     }),
-    approveWorker: build.mutation<null, string>({
+    approveWorker: build.mutation<VerificationDetail, string>({
       query: (id) => ({
         path: `/admin/verification/${encodeURIComponent(id)}/approve`,
         method: "POST",
@@ -351,7 +351,10 @@ export const hearthlyApi = createApi({
       invalidatesTags: (_r, error, id) =>
         error ? [] : [LIST, { type: "Verification", id }],
     }),
-    rejectWorker: build.mutation<null, { id: string; reason: string }>({
+    rejectWorker: build.mutation<
+      VerificationDetail,
+      { id: string; reason: string }
+    >({
       query: ({ id, reason }) => ({
         path: `/admin/verification/${encodeURIComponent(id)}/reject`,
         method: "POST",
@@ -378,7 +381,7 @@ export const hearthlyApi = createApi({
       }),
     }),
     updateChecks: build.mutation<
-      null,
+      VerificationDetail,
       { id: string; checks: { police?: CheckStatus; skill_test?: CheckStatus } }
     >({
       query: ({ id, checks }) => ({
@@ -416,6 +419,15 @@ export const hearthlyApi = createApi({
                   const row = l.items.find((i) => i.user_id === id);
                   if (!row) return;
                   Object.assign(row.checks, checks);
+                  // Still "new" until a check has a result (contract rule 5).
+                  const open = (c: CheckStatus) =>
+                    c === "not_started" || c === "pending";
+                  if (
+                    row.queue_status === "new" &&
+                    open(row.checks.police) &&
+                    open(row.checks.skill_test)
+                  )
+                    return;
                   row.queue_status = deriveQueueStatus({
                     upi_status: row.checks.upi_name,
                     police_status: row.checks.police,

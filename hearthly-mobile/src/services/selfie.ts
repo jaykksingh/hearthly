@@ -7,7 +7,8 @@ export const openAppSettings = () => Linking.openSettings();
 
 /**
  * Opens the front camera and resolves with the local photo URI, or null when
- * the user cancels. Nothing is uploaded: the app is UI-only for now.
+ * the user cancels. The photo is a JPEG of at most 1024 px, well under the
+ * API's 5 MB; the caller uploads it.
  */
 export async function captureSelfie(): Promise<string | null> {
   const shot = await launchCamera({

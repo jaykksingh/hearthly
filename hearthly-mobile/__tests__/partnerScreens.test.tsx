@@ -4,15 +4,17 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import '@/shared/i18n';
 import { demoFlags } from '@/config/demo';
+import { signOut, startSession } from '@/features/auth/session';
 import {
-  goPartnerReview,
-  resetToPartnerApp,
-  resetToWelcome,
-} from '@/navigation/flow';
-import TradeScreen from '../src/features/partner/onboarding/TradeScreen';
-import IdentityScreen from '../src/features/partner/onboarding/IdentityScreen';
-import UpiScreen from '../src/features/partner/onboarding/UpiScreen';
-import ReviewScreen from '../src/features/partner/ReviewScreen';
+  callsTo,
+  clearDevice,
+  fail,
+  mockApi,
+  ok,
+  partner,
+  profile,
+  session,
+} from '../test-utils/mockApi';
 import PartnerHomeScreen from '../src/features/partner/home/HomeScreen';
 import JobsScreen from '../src/features/partner/jobs/JobsScreen';
 import EarningsScreen from '../src/features/partner/earnings/EarningsScreen';
@@ -24,12 +26,6 @@ import CallOffScreen from '../src/features/partner/jobs/CallOffScreen';
 import AvailabilityScreen from '../src/features/partner/jobs/AvailabilityScreen';
 
 jest.mock('@/features/common/LogoutButton', () => () => null);
-jest.mock('@/navigation/flow', () => ({
-  goPartnerReview: jest.fn(),
-  resetToPartnerApp: jest.fn(),
-  resetToWelcome: jest.fn(),
-}));
-
 type R = ReactTestRenderer.ReactTestRenderer;
 const mounted: R[] = [];
 const Stack = createNativeStackNavigator<any>();
@@ -68,19 +64,6 @@ const press = async (r: R, props: object) => {
   });
 };
 
-const pressText = async (r: R, label: string) => {
-  const node = r.root.find(
-    n =>
-      typeof n.props.onPress === 'function' &&
-      n
-        .findAll(c => (c.type as unknown) === 'Text')
-        .some(c => c.children.join('').includes(label)),
-  );
-  await ReactTestRenderer.act(async () => {
-    node.props.onPress();
-  });
-};
-
 beforeEach(() => {
   jest.clearAllMocks();
   jest.useFakeTimers();
@@ -98,82 +81,6 @@ const advance = (ms: number) =>
     jest.advanceTimersByTime(ms);
   });
 
-describe('partner onboarding', () => {
-  it('Trade starts empty with Continue disabled', async () => {
-    const r = await mount(TradeScreen);
-    expect(texts(r)).toContain('Electrician');
-    const cont = r.root.findAll(
-      n => n.props.accessibilityState?.disabled === true,
-    );
-    expect(cont.length).toBeGreaterThan(0);
-  });
-
-  it('Identity walks DigiLocker, a selfie mismatch, a retake and a match', async () => {
-    const r = await mount(IdentityScreen);
-    await pressText(r, 'DigiLocker');
-    expect(texts(r)).toContain('Waiting for DigiLocker…');
-    await pressText(r, 'I am back from DigiLocker');
-    expect(texts(r)).toContain('XXXX XXXX 4821');
-    await pressText(r, 'Take a selfie');
-    await pressText(r, 'Take photo');
-    await advance(900);
-    expect(texts(r)).toContain('did not match');
-    await pressText(r, 'Retake');
-    await pressText(r, 'Take photo');
-    await advance(900);
-    expect(texts(r)).toContain('Matched with your Aadhaar photo');
-  });
-
-  it('Identity shows the camera-denied state from the demo flag', async () => {
-    demoFlags.cameraDenied = true;
-    const r = await mount(IdentityScreen);
-    await pressText(r, 'DigiLocker');
-    await pressText(r, 'I am back from DigiLocker');
-    await pressText(r, 'Take a selfie');
-    expect(texts(r).toLowerCase()).toContain('camera');
-    demoFlags.cameraDenied = false;
-  });
-
-  it('UPI check shows the verified bank name then submits to review', async () => {
-    const r = await mount(UpiScreen);
-    const input = r.root.findAll(n => n.props.placeholder !== undefined)[0];
-    await ReactTestRenderer.act(async () => {
-      input.props.onChangeText('ramesh@okbank');
-    });
-    await pressText(r, 'Check');
-    expect(texts(r)).toContain('Ramesh Kumar');
-    await pressText(r, 'Submit');
-    expect(goPartnerReview).toHaveBeenCalled();
-  });
-
-  it('UPI rejects a malformed id', async () => {
-    const r = await mount(UpiScreen);
-    const input = r.root.findAll(n => n.props.placeholder !== undefined)[0];
-    await ReactTestRenderer.act(async () => {
-      input.props.onChangeText('ramesh');
-    });
-    await pressText(r, 'Check');
-    expect(goPartnerReview).not.toHaveBeenCalled();
-    expect(texts(r).toLowerCase()).toContain('upi');
-  });
-
-  it('Review starts under review, a refresh approves, then goes home', async () => {
-    const r = await mount(ReviewScreen);
-    expect(texts(r)).toContain('Application submitted');
-    await pressText(r, 'Check status');
-    await advance(800);
-    expect(texts(r)).toContain('You are approved');
-    await pressText(r, 'Go to Home');
-    expect(resetToPartnerApp).toHaveBeenCalled();
-  });
-
-  it('Review sign out resets to Welcome', async () => {
-    const r = await mount(ReviewScreen);
-    await pressText(r, 'Log out');
-    expect(resetToWelcome).toHaveBeenCalled();
-  });
-});
-
 describe('partner tabs and job screens', () => {
   it('Home shows the greeting, today and live offers', async () => {
     const r = await mount(PartnerHomeScreen);
@@ -183,15 +90,41 @@ describe('partner tabs and job screens', () => {
     expect(s).toContain('₹1,298');
   });
 
-  it('Home online toggle clears offers locally', async () => {
+  it('Home online toggle is saved by the API; offline hides the offers', async () => {
+    await clearDevice();
+    const worker = partner({ status: 'approved', online: true });
+    await startSession({
+      session: session(1),
+      user: { id: worker.user_id, phone: '+918888888888' },
+      profile: profile({ id: worker.user_id, role: 'partner' }),
+      partner: worker,
+    });
+    let up = true;
+    const fetchMock = mockApi({
+      'POST /partner/online': ({ body }) =>
+        up
+          ? ok({ ...worker, online: body.online })
+          : fail(500, 'INTERNAL_SERVER_ERROR'),
+    });
     const r = await mount(PartnerHomeScreen);
-    await ReactTestRenderer.act(async () => {
-      r.root
-        .findByProps({ testID: 'online-toggle' })
-        .props.onValueChange(false);
+    const flip = (v: boolean) =>
+      ReactTestRenderer.act(async () => {
+        r.root.findByProps({ testID: 'online-toggle' }).props.onValueChange(v);
+      });
+    await flip(false);
+    expect(callsTo(fetchMock, 'POST', '/partner/online')[0].body).toEqual({
+      online: false,
     });
     expect(r.root.findAllByProps({ testID: 'offer-offer-1' }).length).toBe(0);
     expect(texts(r)).toContain('You are offline');
+    // A failed change goes back to what the API has, and says so.
+    up = false;
+    await flip(true);
+    expect(texts(r)).toContain('You are offline');
+    expect(texts(r)).toContain('We could not change your status');
+    await ReactTestRenderer.act(async () => {
+      await signOut();
+    });
   });
 
   it('Home declining an offer removes it', async () => {

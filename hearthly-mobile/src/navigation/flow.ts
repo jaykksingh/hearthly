@@ -2,8 +2,8 @@ import { navigationRef } from './navigationRef';
 import type { RootStackParamList } from './types';
 
 /**
- * The app flow. Customer sign-in and onboarding use hearthly-api; the partner
- * flow is still static:
+ * The app flow. Sign-in and onboarding of customers and partners use
+ * hearthly-api:
  *
  *   Welcome -> customer: Phone -> Otp -> (new: Name -> Address) -> CustomerApp
  *           -> partner:  PartnerLanguage -> PartnerPhoneOtp -> Trade
@@ -27,14 +27,33 @@ const reset = (name: RootRoute) => {
 };
 
 export const goCustomerOnboarding = () => go('CustomerOnboarding');
-export const goPartnerOnboarding = () => go('PartnerOnboarding');
-export const goPartnerReview = () => go('PartnerReview');
 
 export const resetToWelcome = () => reset('Auth');
 /** After sign-in of a customer with no name yet (Back must not return to the OTP). */
 export const resetToCustomerOnboarding = () => reset('CustomerOnboarding');
 export const resetToCustomerApp = () => reset('CustomerApp');
 export const resetToPartnerApp = () => reset('PartnerApp');
+export const resetToPartnerOnboarding = () => reset('PartnerOnboarding');
+/** After sending the application (it cannot be edited any more, so no Back). */
+export const resetToPartnerReview = () => reset('PartnerReview');
+
+/** Opens what the API says comes next after sign-in (`next_step`). */
+export const resetAfterSignIn = (
+  nextStep: string,
+  role: 'customer' | 'partner' | 'admin',
+) => {
+  if (role === 'partner') {
+    reset(
+      nextStep === 'home'
+        ? 'PartnerApp'
+        : nextStep === 'partner_review'
+        ? 'PartnerReview'
+        : 'PartnerOnboarding',
+    );
+  } else {
+    reset(nextStep === 'home' ? 'CustomerApp' : 'CustomerOnboarding');
+  }
+};
 
 /**
  * Demo switcher jumps: open a screen of a flow directly (nested params). It

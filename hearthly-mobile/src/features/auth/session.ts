@@ -7,7 +7,7 @@ import {
   isApiError,
   type RequestOptions,
 } from '@/services/api';
-import type { Profile } from '@/types';
+import type { PartnerProfile, Profile } from '@/types';
 import {
   clearSecureSession,
   readSecureSession,
@@ -26,6 +26,8 @@ export type SignedIn = {
   session: Session;
   user: { id: string; phone: string };
   profile: Profile;
+  /** The worker's application (partner accounts only). */
+  partner?: PartnerProfile;
 };
 
 export type AuthState =
@@ -118,7 +120,12 @@ export function clearSessionNotice() {
 
 const signedInPart = (s: AuthState): SignedIn | null =>
   s.status === 'signedIn'
-    ? { session: s.session, user: s.user, profile: s.profile }
+    ? {
+        session: s.session,
+        user: s.user,
+        profile: s.profile,
+        ...(s.partner ? { partner: s.partner } : {}),
+      }
     : null;
 
 /* ------------------------------ saving ---------------------------------- */
@@ -273,12 +280,28 @@ export async function startSession(s: SignedIn) {
 }
 
 /** A newer profile from the API (onboarding, GET /auth/me). */
-export async function setProfile(profile: Profile) {
+export async function setProfile(profile: Profile, partner?: PartnerProfile) {
   if (state.status !== 'signedIn') {
     return;
   }
-  set({ ...state, profile });
+  set({ ...state, profile, ...(partner ? { partner } : {}) });
   await saveNow();
+}
+
+/** A newer partner application from the API (every /partner call returns it). */
+export async function setPartner(partner: PartnerProfile) {
+  // An answer that arrives after signing in as someone else is not theirs.
+  if (state.status !== 'signedIn' || state.user.id !== partner.user_id) {
+    return;
+  }
+  set({ ...state, partner });
+  await saveNow();
+}
+
+/** The signed-in worker's application, or null. Re-renders when it changes. */
+export function usePartner(): PartnerProfile | null {
+  const auth = useAuth();
+  return auth.status === 'signedIn' ? auth.partner ?? null : null;
 }
 
 /**
